@@ -33,7 +33,10 @@ namespace esp32 {
 Esp32FrameRuntime::Esp32FrameRuntime(transports::ITransport& transport,
                                      core::dispatcher::CommandDispatcher& dispatcher,
                                      core::board::BoardContext& context)
-    : transport_(transport), dispatcher_(dispatcher), context_(context), heartbeat_(trt_now_ms) {}
+    : transport_(transport), dispatcher_(dispatcher), context_(context), heartbeat_(trt_now_ms) {
+    // Same clock for the UPTIME query (shared logic in core/services).
+    context_.set_uptime_clock(trt_now_ms);
+}
 
 void Esp32FrameRuntime::poll() {
     uint8_t received[32]{};

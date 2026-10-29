@@ -76,6 +76,7 @@ bool Runtime::initialize() {
         return false;
     }
 
+    context_.set_uptime_clock(trt_now_ms);  // UPTIME query (shared logic in core/services)
     context_.capabilities().register_capability(core::capabilities::Capability::kSystem);
     context_.capabilities().register_capability(core::capabilities::Capability::kGpio);
     context_.capabilities().register_capability(core::capabilities::Capability::kLed);

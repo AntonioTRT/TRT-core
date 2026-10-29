@@ -17,6 +17,14 @@ enum class CommandId : uint16_t {
     kStatus = 0x0005,
     kCapabilities = 0x0006,
     kBuildId = 0x0007,
+    // Query extension (appended above the V0.1 mandatory set; read-only, no hardware access).
+    kUptime = 0x0008,         // DATA: 4 bytes, big-endian milliseconds since boot
+    kRuntime = 0x0009,        // DATA: 1 byte RuntimeState
+    kActiveProgram = 0x000A,  // DATA: ASCII application name; NACK unsupported if none is declared
+};
+
+enum class RuntimeState : uint8_t {
+    kRunning = 0x01,
 };
 
 // FLAGS bits (wire format reserves: response, event, broadcast, debug).

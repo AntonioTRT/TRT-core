@@ -22,6 +22,18 @@ Compatibility rule:
 
 - Every TRT-compatible board MUST implement all identifiers above.
 
+## Query Extension
+
+Read-only commands appended above the V0.1 mandatory set. They report information the board already holds and control nothing. A board that cannot provide the value answers NACK with ERROR_UNSUPPORTED_COMMAND, so hosts must tolerate older firmware.
+
+| ID (hex) | Name | Direction | Reply (DATA) |
+|---|---|---|---|
+| 0x0008 | UPTIME | Host -> Board | 4 bytes, big-endian milliseconds since boot (needs a clock supplied by the runtime) |
+| 0x0009 | RUNTIME | Host -> Board | 1 byte runtime state: 0x01 RUNNING |
+| 0x000A | ACTIVE_PROGRAM | Host -> Board | ASCII name of the application on the board (unsupported if none is declared) |
+
+The other values a host may want are already served by the V0.1 commands: firmware version (FW_VERSION), hardware revision (BOARD_VERSION), build identifier (BUILD_ID), capabilities (CAPABILITIES), status (STATUS), and the INFO fields (board name, revision, firmware, protocol, serial placeholder, board family). Board ID is in every frame header. The transport is known to the host and is not a firmware query. Build date and build time are not available in TRT-Core and are not reported.
+
 ## Response and Event Identifiers
 
 | ID (hex) | Name | Direction | Notes |
@@ -36,7 +48,7 @@ HEARTBEAT is a runtime presence indicator. It does not replace discovery (FW_VER
 ## Mandatory Runtime Behavior
 
 1. Known mandatory command IDs are always recognized.
-2. Non-mandatory or unknown command IDs return NACK with ERROR_UNSUPPORTED_COMMAND.
+2. Command IDs without a handler return NACK with ERROR_UNSUPPORTED_COMMAND (the query extension above is optional per board).
 3. Command execution must remain non-blocking and queue-based.
 
 ## Why IDs Are Frozen Now

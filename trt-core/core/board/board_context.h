@@ -36,6 +36,13 @@ class BoardContext {
 #endif
 
     const BoardInfo& info() const;
+
+    // Millisecond clock supplied by the board runtime (the same one HeartbeatService uses).
+    // Without one, uptime is unavailable and the UPTIME query is reported as unsupported.
+    using UptimeClock = uint32_t (*)();
+    void set_uptime_clock(UptimeClock clock);
+    bool has_uptime() const;
+    uint32_t uptime_ms() const;
     capabilities::CapabilityManager& capabilities();
     const capabilities::CapabilityManager& capabilities() const;
 #if TRT_HAS_STL
@@ -60,6 +67,7 @@ class BoardContext {
 
    private:
     BoardInfo info_;
+    UptimeClock uptime_clock_ = nullptr;
 #if TRT_HAS_STL
     capabilities::CapabilityManager capability_manager_;
     std::shared_ptr<transports::ITransport> transport_;

@@ -87,6 +87,16 @@ std::vector<uint8_t> SimulatorBoard::process_raw_frame(const std::vector<uint8_t
 
     const auto result = dispatcher_.dispatch(request, context_);
     if (result.error != core::errors::ErrorCode::kNone) {
+        // Same error mapping as the hardware frame runtimes (error_identifier).
+        using core::errors::ErrorCode;
+        if (result.error == ErrorCode::kUnsupportedCommand || result.error == ErrorCode::kCapabilityUnavailable) {
+            log_text("Response", "NACK ERROR_UNSUPPORTED_COMMAND");
+            return make_nack(request.seq_id, static_cast<uint16_t>(ErrorId::kUnsupportedCommand));
+        }
+        if (result.error == ErrorCode::kInvalidFrame) {
+            log_text("Response", "NACK ERROR_INVALID_ARGUMENT");
+            return make_nack(request.seq_id, static_cast<uint16_t>(ErrorId::kInvalidArgument));
+        }
         log_text("Response", "NACK ERROR_INTERNAL");
         return make_nack(request.seq_id, static_cast<uint16_t>(ErrorId::kInternal));
     }

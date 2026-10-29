@@ -20,6 +20,8 @@
 static uint32_t last_edge_us;
 static uint8_t level_high;
 
+const char program_name[] = "program_pulse_train";
+
 void program_init(void)
 {
     RCC_IOPENR  |= (1U << 0);            // GPIOA clock

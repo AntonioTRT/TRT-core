@@ -14,6 +14,8 @@
 
 static uint32_t last_toggle_us;
 
+const char program_name[] = "program_blink";
+
 void program_init(void)
 {
     RCC_IOPENR |= (1U << 0);                                // GPIOA clock

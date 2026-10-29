@@ -14,6 +14,8 @@
 
 namespace {
 
+const char* g_active_program = "";
+
 class Runtime {
    public:
     Runtime()
@@ -24,7 +26,8 @@ class Runtime {
                     trt_profile::kBoardName,
                     trt_profile::kBoardRevision,
                     trt_profile::kFirmwareVersion,
-                    trt_profile::kBuildId},
+                    trt_profile::kBuildId,
+                    g_active_program},
                    trt::core::capabilities::CapabilityManager{},
                    transport_,
                    trt::modules::ModuleManager{}),
@@ -52,6 +55,8 @@ Runtime& runtime() {
 }
 
 }  // namespace
+
+void trt_runtime_set_active_program(const char* name) { g_active_program = name != nullptr ? name : ""; }
 
 void trt_runtime_setup() { runtime().setup(); }
 

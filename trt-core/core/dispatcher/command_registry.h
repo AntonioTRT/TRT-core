@@ -37,7 +37,7 @@ class CommandRegistry {
 #if TRT_HAS_STL
     std::unordered_map<uint16_t, CommandHandler> handlers_;
 #else
-    static constexpr uint8_t kMaxHandlers = 8;
+    static constexpr uint8_t kMaxHandlers = 12;
     struct Entry { uint16_t command; CommandHandler handler; };
     Entry handlers_[kMaxHandlers]{};
     uint8_t handler_count_ = 0;

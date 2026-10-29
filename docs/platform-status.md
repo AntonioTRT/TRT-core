@@ -22,10 +22,15 @@ TRT-CLI (host)  <-- serial, TRT V0.1 frames -->  board runtime  -->  shared TRT-
 | PING | 0x0001 | ACK (0x8001), no payload |
 | FW_VERSION | 0x0002 | DATA, 3 bytes major/minor/patch |
 | BOARD_VERSION | 0x0003 | DATA, revision string |
-| INFO | 0x0004 | DATA, field tuples: board type (= board name), revision, firmware version, protocol version, serial (= board name, as a deterministic placeholder) |
+| INFO | 0x0004 | DATA, field tuples: board name (field 0x01), revision, firmware version, protocol version, serial (= board name, as a deterministic placeholder), board family (field 0x06) |
 | STATUS | 0x0005 | DATA, 1 byte, READY |
 | CAPABILITIES | 0x0006 | DATA, count + 16-bit capability IDs |
 | BUILD_ID | 0x0007 | DATA, six ASCII digits |
+| UPTIME | 0x0008 | DATA, 4 bytes big-endian ms since boot (NACK unsupported if the runtime supplies no clock) |
+| RUNTIME | 0x0009 | DATA, 1 byte, 0x01 RUNNING |
+| ACTIVE_PROGRAM | 0x000A | DATA, ASCII application name (NACK unsupported if none declared) |
+
+Where the values come from: UPTIME uses the millisecond clock the runtime already gives `HeartbeatService` (set on `BoardContext`); ACTIVE_PROGRAM is `BoardInfo::active_program` (Arduino: the upload project name; ESP32: `esp32_discovery`; STM32 CubeIDE: the `program_name` of the selected application; PlatformIO STM32 and the simulator: none, so unsupported). Build date/time are not available in TRT-Core and are not reported.
 
 Exception: the PlatformIO STM32 runtime replaces STATUS with a version that reports WARNING when its queue overflowed or bytes were dropped. The simulator keeps its own PING (`DATA PONG`), INFO and STATUS, which its tests pin; it is not a hardware platform.
 
@@ -59,8 +64,10 @@ One CubeIDE project (`TRT-stm32/am modulation`), one TRT-Core. `main.c` is a lau
 
 ## Host side (TRT-CLI)
 
+Read-only queries: `trt board <id|version|build-id|revision|name|type|id|runtime|active-program|uptime|transport> ` - see `cli-reference.md` in TRT-CLI. `transport` is answered by the host; the rest ask the board and report "unsupported" (exit code 2) when the firmware predates the query.
+
 `trt discover` / `trt boards` probe each serial port. The first probe sends PING and INFO (named `_probe_stm32` but protocol-generic); if it fails, a second probe uses BOARD_VERSION, FW_VERSION, CAPABILITIES and BUILD_ID. Boards that predate PING/INFO/STATUS in `SystemService` are found by the second probe, and report revision `-` and the build ID as serial; reflashed boards are found by the first. `trt listen` and `trt board <id> listen` print HEARTBEAT events; request/response commands skip event frames.
 
 ## Not verified
 
-The shared `SystemService` change (PING, INFO, STATUS, Uno handler table 4 -> 8 entries) has not been compiled or run: the development machine has no C++ compiler. Re-measure Uno RAM/flash, rebuild each platform, reflash, and re-run `trt discover` and `trt stm32 test`.
+The shared `SystemService` changes (PING, INFO, STATUS, UPTIME, RUNTIME, ACTIVE_PROGRAM, INFO family field, Uno handler table 4 -> 12 entries, simulator error mapping) have not been compiled or run: the development machine has no C++ compiler. Re-measure Uno RAM/flash, rebuild each platform, reflash, and re-run `trt discover` and `trt stm32 test`.

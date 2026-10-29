@@ -27,6 +27,7 @@ trt::core::board::BoardInfo make_board_info() {
     info.firmware_version[1] = trt_profile::kFirmwareVersionMinor;
     info.firmware_version[2] = trt_profile::kFirmwareVersionPatch;
     info.build_id = trt_profile::kBuildId;
+    info.active_program = trt_profile::kActiveProgram;
     return info;
 }
 #endif
@@ -42,7 +43,8 @@ class Runtime {
                     trt_profile::kBoardName,
                     trt_profile::kBoardRevision,
                     trt_profile::kFirmwareVersion,
-                    trt_profile::kBuildId},
+                    trt_profile::kBuildId,
+                    trt_profile::kActiveProgram},
                    trt::core::capabilities::CapabilityManager{},
                    transport_,
                    trt::modules::ModuleManager{}),

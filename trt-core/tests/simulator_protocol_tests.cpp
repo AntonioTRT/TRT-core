@@ -13,6 +13,7 @@ namespace {
 using trt::core::protocol::CommandId;
 using trt::core::protocol::ErrorId;
 using trt::core::protocol::ResponseId;
+using trt::core::protocol::RuntimeState;
 using trt::core::protocol::StatusCode;
 
 std::vector<uint8_t> u16_to_be(uint16_t value) {
@@ -135,7 +136,27 @@ int main() {
     }
 
     {
-        auto response = exchange(board, 9, 0x0008);
+        // Known command space (0x0001-0x00FF) without a handler.
+        auto response = exchange(board, 9, 0x000B);
+        assert(response.command == static_cast<uint16_t>(ResponseId::kNack));
+        assert(response.payload == u16_to_be(static_cast<uint16_t>(ErrorId::kUnsupportedCommand)));
+    }
+
+    {
+        auto response = exchange(board, 10, static_cast<uint16_t>(CommandId::kRuntime));
+        assert(response.command == static_cast<uint16_t>(ResponseId::kData));
+        assert(response.payload == std::vector<uint8_t>({static_cast<uint8_t>(RuntimeState::kRunning)}));
+    }
+
+    {
+        // The simulator supplies no uptime clock and declares no active program: both are unsupported.
+        auto response = exchange(board, 11, static_cast<uint16_t>(CommandId::kUptime));
+        assert(response.command == static_cast<uint16_t>(ResponseId::kNack));
+        assert(response.payload == u16_to_be(static_cast<uint16_t>(ErrorId::kUnsupportedCommand)));
+    }
+
+    {
+        auto response = exchange(board, 12, static_cast<uint16_t>(CommandId::kActiveProgram));
         assert(response.command == static_cast<uint16_t>(ResponseId::kNack));
         assert(response.payload == u16_to_be(static_cast<uint16_t>(ErrorId::kUnsupportedCommand)));
     }

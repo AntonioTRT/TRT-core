@@ -161,6 +161,9 @@ Recommended field IDs:
 3. 0x03 = Firmware Version (3 bytes major/minor/patch)
 4. 0x04 = Protocol Version (1 byte)
 5. 0x05 = Serial Number (ASCII)
+6. 0x06 = Board Family (ASCII: Arduino, STM32, ESP32, ...) - added field; hosts must tolerate its absence
+
+Note: field 0x01 carries the board name as reported by the runtimes today; the board family is in field 0x06.
 
 Rationale:
 

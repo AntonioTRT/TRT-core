@@ -153,6 +153,9 @@ constexpr char kBoardRevision[] =
 constexpr char kFirmwareVersion[] =
     "{FW_VERSION}";
 
+constexpr char kActiveProgram[] =
+    "{PROJECT}";
+
 }}
 """
 

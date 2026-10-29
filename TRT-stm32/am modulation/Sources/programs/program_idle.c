@@ -6,6 +6,8 @@
 
 // TRT-Core runtime only; no application behaviour.
 
+const char program_name[] = "program_idle";
+
 void program_init(void)
 {
 }

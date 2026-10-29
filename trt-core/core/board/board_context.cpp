@@ -50,6 +50,10 @@ capabilities::CapabilityManager& BoardContext::capabilities() { return capabilit
 const capabilities::CapabilityManager& BoardContext::capabilities() const { return capability_manager_; }
 #endif
 
+void BoardContext::set_uptime_clock(UptimeClock clock) { uptime_clock_ = clock; }
+bool BoardContext::has_uptime() const { return uptime_clock_ != nullptr; }
+uint32_t BoardContext::uptime_ms() const { return uptime_clock_ != nullptr ? uptime_clock_() : 0U; }
+
 }  // namespace board
 }  // namespace core
 }  // namespace trt

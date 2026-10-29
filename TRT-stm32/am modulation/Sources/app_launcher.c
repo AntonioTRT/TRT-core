@@ -7,6 +7,7 @@
 
 void app_init(void)
 {
+    trt_runtime_set_active_program(program_name);
     trt_runtime_setup();
     program_init();
 }

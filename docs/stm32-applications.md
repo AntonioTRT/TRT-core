@@ -14,7 +14,7 @@ TRT-core/
       main.c                      launcher only: app_init(); loop { app_loop(); }
       app_launcher.c              app_init/app_loop: starts and polls TRT-Core, calls the application
       app_selector.h              application IDs and ACTIVE_PROGRAM
-      app_program.h               contract: program_init() / program_loop()
+      app_program.h               contract: program_name, program_init() / program_loop()
       app_time.h/.c               read-only microsecond time from the SysTick TRT starts
       programs/program_<name>.c   one file per application
 ```
@@ -45,7 +45,8 @@ exactly one application is compiled; the rest compile to nothing.
 
 ## Adding an application
 
-1. Create `Sources/programs/program_<name>.c` implementing `program_init()` and
+1. Create `Sources/programs/program_<name>.c` defining `program_name` (the file name without
+   extension; reported to the host by the ACTIVE_PROGRAM query), `program_init()` and
    `program_loop()` (see `app_program.h`), wrapped in `#if ACTIVE_PROGRAM == PROGRAM_<NAME>`.
 2. Register: add `#define PROGRAM_<NAME> <next number>` to `Sources/app_selector.h`.
 3. Select: set `ACTIVE_PROGRAM`, or run `trt flash stm32 program_<name>`.

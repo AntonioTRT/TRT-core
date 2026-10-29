@@ -7,6 +7,10 @@
 extern "C" {
 #endif
 
+// Name reported by the ACTIVE_PROGRAM query. Optional; call before trt_runtime_setup()
+// (app_launcher.c does this for every application). The string must outlive the runtime.
+void trt_runtime_set_active_program(const char* name);
+
 void trt_runtime_setup(void);
 void trt_runtime_poll(void);
 

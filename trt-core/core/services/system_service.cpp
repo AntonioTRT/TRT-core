@@ -192,7 +192,8 @@ CommandResult get_status(const trt::core::protocol::Frame&, trt::core::board::Bo
 }
 
 // INFO payload (docs/commands-v0.1.md): FIELD_COUNT, then (FIELD_ID, FIELD_LENGTH, VALUE)*.
-// 0x01 board type, 0x02 revision, 0x03 firmware version, 0x04 protocol version, 0x05 serial.
+// 0x01 board name (V0.1 "board type"), 0x02 revision, 0x03 firmware version, 0x04 protocol version,
+// 0x05 serial, 0x06 board family (Arduino, STM32, ESP32, ...).
 // BoardInfo carries no serial number, so the board name is the deterministic placeholder.
 #if TRT_HAS_STL
 void append_info_field(std::vector<uint8_t>& payload, uint8_t field_id, const uint8_t* value, std::size_t length) {
@@ -215,12 +216,13 @@ CommandResult get_info(const trt::core::protocol::Frame&, trt::core::board::Boar
     const uint8_t protocol_version = trt::core::protocol::kProtocolWireVersion;
 
     CommandResult result;
-    result.payload.push_back(5);
+    result.payload.push_back(6);
     append_info_text(result.payload, 0x01, info.name);
     append_info_text(result.payload, 0x02, info.revision);
     append_info_field(result.payload, 0x03, version.data(), version.size());
     append_info_field(result.payload, 0x04, &protocol_version, 1);
     append_info_text(result.payload, 0x05, info.name);
+    append_info_text(result.payload, 0x06, info.family);  // board family: Arduino, STM32, ESP32, ...
     return result;
 }
 #else
@@ -256,11 +258,71 @@ CommandResult get_info(const trt::core::protocol::Frame&, trt::core::board::Boar
     count += append_info_text(result, 0x02, info.revision) ? 1U : 0U;
     count += append_info_field(result, 0x03, info.firmware_version, 3) ? 1U : 0U;
     count += append_info_field(result, 0x04, &protocol_version, 1) ? 1U : 0U;
+    // Family before the serial placeholder: if the 50-byte Uno buffer is short, the placeholder is dropped first.
+    count += append_info_text(result, 0x06, info.family) ? 1U : 0U;  // board family
     count += append_info_text(result, 0x05, info.name) ? 1U : 0U;
     result.payload[0] = count;
     return result;
 }
 #endif
+
+// UPTIME: milliseconds since boot, 4 bytes big-endian. Needs a clock from the runtime.
+CommandResult get_uptime(const trt::core::protocol::Frame&, trt::core::board::BoardContext& context) {
+    CommandResult result;
+    if (!context.has_uptime()) {
+        result.error = ErrorCode::kUnsupportedCommand;
+        return result;
+    }
+    const uint32_t uptime = context.uptime_ms();
+    const uint8_t bytes[4] = {static_cast<uint8_t>((uptime >> 24U) & 0xFFU), static_cast<uint8_t>((uptime >> 16U) & 0xFFU),
+                              static_cast<uint8_t>((uptime >> 8U) & 0xFFU), static_cast<uint8_t>(uptime & 0xFFU)};
+#if TRT_HAS_STL
+    result.payload.assign(bytes, bytes + 4);
+#else
+    for (uint8_t index = 0; index < 4; ++index) {
+        result.payload[index] = bytes[index];
+    }
+    result.payload_length = 4;
+#endif
+    return result;
+}
+
+// RUNTIME: state of the TRT-Core runtime. A board that answers is polling its runtime, so RUNNING.
+CommandResult get_runtime(const trt::core::protocol::Frame&, trt::core::board::BoardContext&) {
+    CommandResult result;
+    const uint8_t state = static_cast<uint8_t>(trt::core::protocol::RuntimeState::kRunning);
+#if TRT_HAS_STL
+    result.payload = {state};
+#else
+    result.payload[0] = state;
+    result.payload_length = 1;
+#endif
+    return result;
+}
+
+// ACTIVE_PROGRAM: name of the application on the board, as declared in BoardInfo.
+CommandResult get_active_program(const trt::core::protocol::Frame&, trt::core::board::BoardContext& context) {
+    CommandResult result;
+#if TRT_HAS_STL
+    const auto& program = context.info().active_program;
+    if (program.empty()) {
+        result.error = ErrorCode::kUnsupportedCommand;
+        return result;
+    }
+    result.payload.assign(program.begin(), program.end());
+#else
+    const char* program = context.info().active_program;
+    if (program[0] == '\0') {
+        result.error = ErrorCode::kUnsupportedCommand;
+        return result;
+    }
+    while (program[result.payload_length] != '\0' && result.payload_length < sizeof(result.payload)) {
+        result.payload[result.payload_length] = static_cast<uint8_t>(program[result.payload_length]);
+        ++result.payload_length;
+    }
+#endif
+    return result;
+}
 
 }  // namespace
 
@@ -276,6 +338,9 @@ void SystemService::register_commands(dispatcher::CommandRegistry& registry) con
     registry.register_handler(static_cast<uint16_t>(protocol::CommandId::kBoardVersion), get_id);
     registry.register_handler(static_cast<uint16_t>(protocol::CommandId::kCapabilities), get_capabilities);
     registry.register_handler(static_cast<uint16_t>(protocol::CommandId::kBuildId), get_build_id);
+    registry.register_handler(static_cast<uint16_t>(protocol::CommandId::kUptime), get_uptime);
+    registry.register_handler(static_cast<uint16_t>(protocol::CommandId::kRuntime), get_runtime);
+    registry.register_handler(static_cast<uint16_t>(protocol::CommandId::kActiveProgram), get_active_program);
 }
 
 }  // namespace services

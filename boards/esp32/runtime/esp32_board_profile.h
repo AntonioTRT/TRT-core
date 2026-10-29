@@ -12,4 +12,5 @@ constexpr char kBoardName[] = "Generic ESP32";
 constexpr char kBoardType[] = "ESP32";
 constexpr char kBoardRevision[] = "1.0";
 constexpr char kFirmwareVersion[] = "0.1.0";
+constexpr char kActiveProgram[] = "esp32_discovery";
 }  // namespace trt_profile
