@@ -171,6 +171,97 @@ CommandResult get_build_id(const trt::core::protocol::Frame&, trt::core::board::
 #endif
 }
 
+// PING: liveness check. Acknowledges without payload and changes no state.
+CommandResult ping(const trt::core::protocol::Frame&, trt::core::board::BoardContext&) {
+    CommandResult result;
+    result.response_id = static_cast<uint16_t>(trt::core::protocol::ResponseId::kAck);
+    return result;
+}
+
+// STATUS: shared runtime reports READY; a runtime with live health data may re-register it.
+CommandResult get_status(const trt::core::protocol::Frame&, trt::core::board::BoardContext&) {
+    CommandResult result;
+    const uint8_t ready = static_cast<uint8_t>(trt::core::protocol::StatusCode::kReady);
+#if TRT_HAS_STL
+    result.payload = {ready};
+#else
+    result.payload[0] = ready;
+    result.payload_length = 1;
+#endif
+    return result;
+}
+
+// INFO payload (docs/commands-v0.1.md): FIELD_COUNT, then (FIELD_ID, FIELD_LENGTH, VALUE)*.
+// 0x01 board type, 0x02 revision, 0x03 firmware version, 0x04 protocol version, 0x05 serial.
+// BoardInfo carries no serial number, so the board name is the deterministic placeholder.
+#if TRT_HAS_STL
+void append_info_field(std::vector<uint8_t>& payload, uint8_t field_id, const uint8_t* value, std::size_t length) {
+    length = std::min<std::size_t>(length, 255U);
+    payload.push_back(field_id);
+    payload.push_back(static_cast<uint8_t>(length));
+    payload.insert(payload.end(), value, value + length);
+}
+
+void append_info_text(std::vector<uint8_t>& payload, uint8_t field_id, const std::string& text) {
+    append_info_field(payload, field_id, reinterpret_cast<const uint8_t*>(text.data()), text.size());
+}
+
+CommandResult get_info(const trt::core::protocol::Frame&, trt::core::board::BoardContext& context) {
+    const auto& info = context.info();
+    std::array<uint8_t, 3> version{};
+    if (!parse_firmware_version(info.firmware_version, version)) {
+        return {ErrorCode::kInternalError};
+    }
+    const uint8_t protocol_version = trt::core::protocol::kProtocolWireVersion;
+
+    CommandResult result;
+    result.payload.push_back(5);
+    append_info_text(result.payload, 0x01, info.name);
+    append_info_text(result.payload, 0x02, info.revision);
+    append_info_field(result.payload, 0x03, version.data(), version.size());
+    append_info_field(result.payload, 0x04, &protocol_version, 1);
+    append_info_text(result.payload, 0x05, info.name);
+    return result;
+}
+#else
+// Appends one field if it fits in the static payload buffer; returns whether it did.
+bool append_info_field(CommandResult& result, uint8_t field_id, const uint8_t* value, uint8_t length) {
+    if (result.payload_length + 2U + length > sizeof(result.payload)) {
+        return false;
+    }
+    result.payload[result.payload_length++] = field_id;
+    result.payload[result.payload_length++] = length;
+    for (uint8_t index = 0; index < length; ++index) {
+        result.payload[result.payload_length++] = value[index];
+    }
+    return true;
+}
+
+bool append_info_text(CommandResult& result, uint8_t field_id, const char* text) {
+    uint8_t length = 0;
+    while (text[length] != '\0' && length < 255U) {
+        ++length;
+    }
+    return append_info_field(result, field_id, reinterpret_cast<const uint8_t*>(text), length);
+}
+
+CommandResult get_info(const trt::core::protocol::Frame&, trt::core::board::BoardContext& context) {
+    const auto& info = context.info();
+    const uint8_t protocol_version = trt::core::protocol::kProtocolWireVersion;
+
+    CommandResult result;
+    result.payload_length = 1;  // FIELD_COUNT, filled in below
+    uint8_t count = 0;
+    count += append_info_text(result, 0x01, info.name) ? 1U : 0U;
+    count += append_info_text(result, 0x02, info.revision) ? 1U : 0U;
+    count += append_info_field(result, 0x03, info.firmware_version, 3) ? 1U : 0U;
+    count += append_info_field(result, 0x04, &protocol_version, 1) ? 1U : 0U;
+    count += append_info_text(result, 0x05, info.name) ? 1U : 0U;
+    result.payload[0] = count;
+    return result;
+}
+#endif
+
 }  // namespace
 
 namespace trt {
@@ -178,6 +269,9 @@ namespace core {
 namespace services {
 
 void SystemService::register_commands(dispatcher::CommandRegistry& registry) const {
+    registry.register_handler(static_cast<uint16_t>(protocol::CommandId::kPing), ping);
+    registry.register_handler(static_cast<uint16_t>(protocol::CommandId::kInfo), get_info);
+    registry.register_handler(static_cast<uint16_t>(protocol::CommandId::kStatus), get_status);
     registry.register_handler(static_cast<uint16_t>(protocol::CommandId::kFwVersion), get_version);
     registry.register_handler(static_cast<uint16_t>(protocol::CommandId::kBoardVersion), get_id);
     registry.register_handler(static_cast<uint16_t>(protocol::CommandId::kCapabilities), get_capabilities);

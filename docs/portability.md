@@ -82,10 +82,10 @@ Phase 1 is implemented in the single TRT-core repository. The feature-selected p
 
 - Fixed `Frame` and `CommandResult` payload buffers.
 - Pointer-and-length parser input and caller-owned encoder output.
-- A four-entry function-pointer command table.
+- An eight-entry function-pointer command table (PING, INFO, STATUS, FW_VERSION, BOARD_VERSION, CAPABILITIES, BUILD_ID).
 - A fixed capability bitmap.
 - Static `BoardContext`, transport, dispatcher, and runtime objects.
-- `SystemService` payloads for version, board revision, `SYSTEM` capabilities, and six-digit build ID.
+- `SystemService` handlers for PING (ACK), INFO, STATUS (READY), version, board revision, capabilities, and six-digit build ID. The 429 B RAM / 7478 B flash figure below was measured before PING, INFO and STATUS were added to `SystemService` and the table grew from four to eight entries; re-measure on the next Uno build.
 
 The generated Uno PlatformIO configuration defines:
 

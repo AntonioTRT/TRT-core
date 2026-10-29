@@ -1,5 +1,7 @@
 # STM32 TRT-Core Integration Plan
 
+> **Status: implemented. This is the original plan; its "Current ..." sections describe the state before integration and are no longer accurate.** For what exists today see [platform-status.md](platform-status.md) and [stm32-applications.md](stm32-applications.md).
+
 ## Current TRT-Core State
 
 TRT-core (`trt-core/`) is a portable runtime framework, not board-specific firmware. Its protocol, command dispatch, capability/module management, and mandatory V0.1 command handlers (`trt-core/core/services/system_service.cpp`) are implemented once and are platform-independent by design: command IDs, wire format, response/error IDs, and payload contracts are shared across every board. A single compile-time flag set (`TRT_HAS_STL`, `TRT_HAS_DYNAMIC_MEMORY`, `TRT_HAS_MODULES`, `TRT_MAX_FRAME_SIZE` in `trt-core/core/config/features.h`) selects between a full STL/dynamic-memory runtime path and a constrained static-memory path — there is no per-target fork of the core codebase. Real hardware boards implement `ITransport` and compose a `BoardContext`; the only board implementation living inside `trt-core/` itself is the simulator.

@@ -24,7 +24,7 @@ TRT-core architecture remains unchanged; only ESP32 adapters and board-specific 
 | `esp32_frame_runtime.*` | Byte-to-frame assembly, `CommandDispatcher` dispatch and response encoding |
 | `trt_runtime.*` | Composes `BoardContext`, registers the `SYSTEM` capability and `SystemService`, exposes `trt_runtime_setup()` / `trt_runtime_poll()` |
 
-Supported commands: `FW_VERSION`, `BOARD_VERSION`, `CAPABILITIES`, `BUILD_ID` (plus the other V0.1 commands handled by `SystemService`). GPIO, ADC, DAC, PWM, SPI, I2C, LCD, LED ring and modules are not implemented; `trt_runtime.cpp` marks where they will be registered.
+Supported commands: `PING`, `INFO`, `STATUS`, `FW_VERSION`, `BOARD_VERSION`, `CAPABILITIES`, `BUILD_ID` (all provided by the shared `SystemService`), plus the `HEARTBEAT` event. GPIO, ADC, DAC, PWM, SPI, I2C, LCD, LED ring and modules are not implemented; `trt_runtime.cpp` marks where they will be registered.
 
 Build with `tools/upload.py`: set `BOARD = "esp32dev"` (any `esp32*` PlatformIO board), `BOARD_ID = 301`, `PROJECT = "esp32_discovery"`, `TRT_HAS_STL = 1`, `TRT_HAS_DYNAMIC_MEMORY = 1`, `TRT_HAS_MODULES = 1`, `TRT_MAX_FRAME_SIZE = 256`. The uploader then stages this runtime instead of the Arduino one. The build ID reported by `BUILD_ID` is the constant in `esp32_board_profile.h` (the generated `trt_board_profile.h` is not used by this runtime).
 

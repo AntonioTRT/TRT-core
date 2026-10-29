@@ -97,6 +97,11 @@ std::vector<uint8_t> SimulatorBoard::process_raw_frame(const std::vector<uint8_t
 }
 
 void SimulatorBoard::register_handlers() {
+    // Shared handlers first; the simulator's own PING/INFO/STATUS below (with its log output) replace the
+    // shared ones of the same command.
+    core::services::SystemService system_service;
+    system_service.register_commands(registry_);
+
     registry_.register_handler(static_cast<uint16_t>(CommandId::kPing),
                                [this](const core::protocol::Frame&, core::board::BoardContext&) {
                                    log_text("Response", "DATA PONG");
@@ -105,9 +110,6 @@ void SimulatorBoard::register_handlers() {
                                        static_cast<uint16_t>(ResponseId::kData),
                                        {'P', 'O', 'N', 'G'}};
                                });
-
-    core::services::SystemService system_service;
-    system_service.register_commands(registry_);
 
     registry_.register_handler(static_cast<uint16_t>(CommandId::kInfo),
                                [this](const core::protocol::Frame&, core::board::BoardContext&) {

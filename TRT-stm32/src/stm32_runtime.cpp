@@ -40,28 +40,6 @@ class Stm32Dac final : public trt::interfaces::IDac {
     }
 };
 
-std::vector<uint8_t> make_info_payload() {
-    const std::string board_type = "NUCLEO-L073RZ";
-    const std::string revision = "unspecified";
-    const std::vector<uint8_t> firmware_version = {0, 1, 0};
-    const std::string serial = "NUCLEO-L073RZ";
-    std::vector<uint8_t> payload;
-    payload.push_back(5);
-
-    const auto append_field = [&payload](uint8_t id, const uint8_t* value, size_t length) {
-        payload.push_back(id);
-        payload.push_back(static_cast<uint8_t>(length));
-        payload.insert(payload.end(), value, value + length);
-    };
-    append_field(0x01, reinterpret_cast<const uint8_t*>(board_type.data()), board_type.size());
-    append_field(0x02, reinterpret_cast<const uint8_t*>(revision.data()), revision.size());
-    append_field(0x03, firmware_version.data(), firmware_version.size());
-    const uint8_t protocol_version = trt::core::protocol::kProtocolWireVersion;
-    append_field(0x04, &protocol_version, sizeof(protocol_version));
-    append_field(0x05, reinterpret_cast<const uint8_t*>(serial.data()), serial.size());
-    return payload;
-}
-
 // Millisecond clock handed to the shared HeartbeatService.
 uint32_t trt_now_ms() { return HAL_GetTick(); }
 
@@ -112,21 +90,9 @@ void Runtime::register_handlers() {
     using core::protocol::CommandId;
     using core::protocol::ResponseId;
 
-    registry_.register_handler(static_cast<uint16_t>(CommandId::kPing),
-                               [](const core::protocol::Frame&, core::board::BoardContext&) {
-                                   return core::dispatcher::CommandResult{
-                                       core::errors::ErrorCode::kNone,
-                                       static_cast<uint16_t>(ResponseId::kAck),
-                                       {}};
-                               });
+    // Shared PING, INFO, FW_VERSION, BOARD_VERSION, CAPABILITIES, BUILD_ID and a default STATUS.
     core::services::SystemService{}.register_commands(registry_);
-    registry_.register_handler(static_cast<uint16_t>(CommandId::kInfo),
-                               [](const core::protocol::Frame&, core::board::BoardContext&) {
-                                   return core::dispatcher::CommandResult{
-                                       core::errors::ErrorCode::kNone,
-                                       static_cast<uint16_t>(ResponseId::kData),
-                                       make_info_payload()};
-                               });
+    // STATUS is replaced here because this runtime has live health data (overflow / dropped bytes).
     registry_.register_handler(static_cast<uint16_t>(CommandId::kStatus),
                                [this](const core::protocol::Frame&, core::board::BoardContext&) {
                                    const bool warning = queue_overflow_ || transport_->has_dropped_bytes();

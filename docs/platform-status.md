@@ -1,0 +1,66 @@
+# Platform status and cross-platform architecture
+
+State of the repository today. For the wire format see `protocol-v0.1-wire-format.md`, for commands `commands-v0.1.md`, for heartbeat `event-system.md`, for STM32 applications `stm32-applications.md`.
+
+## Architecture overview
+
+```
+TRT-CLI (host)  <-- serial, TRT V0.1 frames -->  board runtime  -->  shared TRT-Core (trt-core/)
+```
+
+- **One TRT-Core** (`trt-core/`): parser, encoder, dispatcher/registry, `BoardContext`, capabilities, modules, `SystemService`, `HeartbeatService`. It is compiled in place by every target; nothing is copied or forked. The only variation is the compile-time feature set (`TRT_HAS_STL`, `TRT_HAS_DYNAMIC_MEMORY`, `TRT_HAS_MODULES`, `TRT_MAX_FRAME_SIZE`): STL path for ESP32, STM32 and the simulator, static-memory path for Arduino Uno.
+- **One protocol**: every hardware runtime uses the same `Frame`, `ProtocolParser`/`ProtocolEncoder`, command and response IDs, and `SystemService`. There are no per-platform command variants.
+- **Platform-specific code** lives in `boards/<family>/runtime/`: the `ITransport` (serial/UART), a millisecond clock handed to `HeartbeatService`, the board profile (ID, type, name, revision, firmware version, build ID), capability registration, and the `trt_runtime_setup()` / `trt_runtime_poll()` entry points.
+- **Known duplication**: each runtime has its own copy of the byte-to-frame state machine (`accept_byte`, `process_frame`, `send_result`, `error_identifier`) in `arduino_frame_runtime.cpp`, `esp32_frame_runtime.cpp`, `stm32_frame_runtime.cpp` and `TRT-stm32/src/stm32_runtime.cpp`. The copies are functionally identical (sync `0xAA 0x55`, 14-byte overhead, ACK/DATA/NACK mapping, CRC `0x0000`); they differ only by the STL / static-buffer branches. They are not protocol variants, but a fix must be applied to every copy. `boards/arduino/mega/` is an older, unused copy of the Arduino runtime without heartbeat; no build path stages it.
+
+## Shared commands
+
+`SystemService` registers all V0.1 mandatory commands once, and every runtime calls it, so the replies are identical on every platform:
+
+| Command | ID | Reply |
+|---|---|---|
+| PING | 0x0001 | ACK (0x8001), no payload |
+| FW_VERSION | 0x0002 | DATA, 3 bytes major/minor/patch |
+| BOARD_VERSION | 0x0003 | DATA, revision string |
+| INFO | 0x0004 | DATA, field tuples: board type (= board name), revision, firmware version, protocol version, serial (= board name, as a deterministic placeholder) |
+| STATUS | 0x0005 | DATA, 1 byte, READY |
+| CAPABILITIES | 0x0006 | DATA, count + 16-bit capability IDs |
+| BUILD_ID | 0x0007 | DATA, six ASCII digits |
+
+Exception: the PlatformIO STM32 runtime replaces STATUS with a version that reports WARNING when its queue overflowed or bytes were dropped. The simulator keeps its own PING (`DATA PONG`), INFO and STATUS, which its tests pin; it is not a hardware platform.
+
+## Platform support
+
+| Platform | Runtime | Board ID | Build workflow | Flash workflow | Heartbeat | Hardware validation |
+|---|---|---|---|---|---|---|
+| Arduino Uno (AVR) | `boards/arduino/runtime` | set in `tools/upload.py` (101) | `tools/upload.py` (PlatformIO) | same step (upload) | Yes (`millis()`) | Uno flashed and answering through TRT-CLI (earlier milestone, before PING/INFO/STATUS moved into `SystemService`) |
+| ESP32 | `boards/esp32/runtime` | 301 (profile header) | `tools/upload.py`, `BOARD = "esp32*"` | same step | Yes (`millis()`) | None recorded in these repositories |
+| STM32 NUCLEO-L073RZ, CubeIDE | `boards/stm32/runtime` + `TRT-stm32/am modulation` | 201 (`stm32_board_profile.h`) | `trt build stm32 <program>` (CMake) or STM32CubeIDE | `trt flash stm32 [program]` (STM32CubeProgrammer) or CubeIDE | Yes (SysTick) | None yet (no toolchain on the dev machine) |
+| STM32 NUCLEO-L073RZ, PlatformIO | `TRT-stm32/src` (own runtime, GPIO/DAC/LED capabilities) | 2 | `pio run -d TRT-stm32` | `trt flash stm32 --platformio` | Yes in current source (HAL tick) | COM20 board answers all six commands; it runs an older image (build 000000) that sends no heartbeat |
+| Simulator | `trt-core/simulator` | - | CMake | - | No | Protocol tests (`trt_tests`) |
+| RP2040 | none | - | - | - | - | - |
+
+Discovery (all hardware runtimes, from source): PING, FW_VERSION, BOARD_VERSION, INFO, STATUS, CAPABILITIES and BUILD_ID come from `SystemService`. Heartbeat: `HeartbeatService` emits HEARTBEAT (`0x9001`, FLAGS `0x02`) about once per second from `poll()` on all four hardware runtimes. Heartbeat has not been observed on hardware on any platform in this repository's record.
+
+## Build and flash
+
+- **Arduino / ESP32**: `python tools/upload.py` stages an isolated PlatformIO project under `.trt-build/<project>/` from the shared sources and uploads it; a `build_registry.csv` row is added after a successful build and upload. See `tools/README.md`.
+- **STM32 applications** (CubeIDE project):
+  - `trt list-programs stm32` lists the applications.
+  - `trt build stm32 <program>` builds one with TRT-Core included and stores `artifacts/<program>/<program>.elf` plus `artifacts/latest.json`; it never flashes.
+  - `trt flash stm32 [program]` flashes the latest (or the named) stored artifact with `STM32_Programmer_CLI`; it never builds.
+  - STM32CubeIDE builds the same project unchanged; the application is chosen by `ACTIVE_PROGRAM` in `Sources/app_selector.h`.
+- **STM32 PlatformIO project**: `trt flash stm32 --platformio` builds and uploads `TRT-stm32`.
+- Requirements: `cmake`, `arm-none-eabi-gcc` and `STM32_Programmer_CLI` on `PATH` for the CubeIDE path; PlatformIO plus a reachable platform download (corporate networks need `truststore`) for the PlatformIO paths.
+
+## STM32 application workflow
+
+One CubeIDE project (`TRT-stm32/am modulation`), one TRT-Core. `main.c` is a launcher; `app_launcher.c` starts and polls TRT-Core for every application; each application is `Sources/programs/program_<name>.c` implementing `program_init()` / `program_loop()`. Applications today: `program_blink`, `program_pulse_train`, `program_idle`. Details and the procedure to add one: `stm32-applications.md`.
+
+## Host side (TRT-CLI)
+
+`trt discover` / `trt boards` probe each serial port. The first probe sends PING and INFO (named `_probe_stm32` but protocol-generic); if it fails, a second probe uses BOARD_VERSION, FW_VERSION, CAPABILITIES and BUILD_ID. Boards that predate PING/INFO/STATUS in `SystemService` are found by the second probe, and report revision `-` and the build ID as serial; reflashed boards are found by the first. `trt listen` and `trt board <id> listen` print HEARTBEAT events; request/response commands skip event frames.
+
+## Not verified
+
+The shared `SystemService` change (PING, INFO, STATUS, Uno handler table 4 -> 8 entries) has not been compiled or run: the development machine has no C++ compiler. Re-measure Uno RAM/flash, rebuild each platform, reflash, and re-run `trt discover` and `trt stm32 test`.
