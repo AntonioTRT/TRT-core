@@ -47,10 +47,22 @@ set (RUNTIME_LIBRARY_SYSCALLS "--specs=nosys.specs")
 
 file (GLOB PROJECT_SOURCES_C CONFIGURE_DEPENDS "Sources/*.c")
 
+# TRT-core is consumed directly from its single source location in the repo
+# (../../trt-core, ../../boards/stm32/runtime) -- nothing is copied locally.
+set (TRT_CORE_DIR   "${CMAKE_CURRENT_SOURCE_DIR}/../../trt-core")
+set (TRT_STM32_DIR  "${CMAKE_CURRENT_SOURCE_DIR}/../../boards/stm32/runtime")
+
+file (GLOB_RECURSE PROJECT_SOURCES_TRT_CORE_CPP CONFIGURE_DEPENDS "${TRT_CORE_DIR}/core/*.cpp")
+file (GLOB PROJECT_SOURCES_TRT_MODULES_CPP CONFIGURE_DEPENDS "${TRT_CORE_DIR}/modules/*.cpp")
+file (GLOB PROJECT_SOURCES_TRT_STM32_CPP CONFIGURE_DEPENDS "${TRT_STM32_DIR}/*.cpp")
+
 set (PROJECT_SOURCES
 	# Sources/*.c is discovered automatically; add new programs there, no edits needed here.
 	Startup/startup_stm32l073rztx.s
 	${PROJECT_SOURCES_C}
+	${PROJECT_SOURCES_TRT_CORE_CPP}
+	${PROJECT_SOURCES_TRT_MODULES_CPP}
+	${PROJECT_SOURCES_TRT_STM32_CPP}
 	)
 
 set (PROJECT_DEFINES
@@ -59,8 +71,10 @@ set (PROJECT_DEFINES
     )
 
 set (PROJECT_INCLUDES
-	# LIST INCLUDE DIRECTORIES HERE
-
+	# TRT-core headers use paths relative to trt-core/ (e.g. "core/board/board_context.h",
+	# "transports/transport.h"); boards/stm32/runtime holds the STM32-specific glue headers.
+	"${TRT_CORE_DIR}"
+	"${TRT_STM32_DIR}"
     )
 
 ############ MODIFY ACCORDING TO REQUIREMENTS) ########################
@@ -70,6 +84,7 @@ set (PROJECT_INCLUDES
 ################## PROJECT SETUP ######################################
 project(${PROJECT_NAME})
 enable_language(ASM)
+enable_language(CXX)
 
 if (${PROJECT_TYPE} MATCHES ${PROJECT_TYPE_EXECUTABLE})
   add_executable(${PROJECT_NAME} ${PROJECT_SOURCES})
@@ -84,5 +99,6 @@ include_directories (${PROJECT_INCLUDES})
 set (CMAKE_EXECUTABLE_SUFFIX ".elf")
 set (CMAKE_STATIC_LIBRARY_SUFFIX ".a")
 set (CMAKE_C_FLAGS "${MCPU} -std=gnu11 ${MFPU} ${MFLOAT_ABI} ${RUNTIME_LIBRARY} -mthumb -Wall -Werror")
+set (CMAKE_CXX_FLAGS "${MCPU} -std=gnu++17 ${MFPU} ${MFLOAT_ABI} ${RUNTIME_LIBRARY} -mthumb -Wall -fno-exceptions -fno-rtti")
 set (CMAKE_EXE_LINKER_FLAGS "-T${LINKER_SCRIPT} ${RUNTIME_LIBRARY_SYSCALLS} -Wl,-Map=test.map -Wl,--gc-sections -static -Wl,--start-group -lc -lm -Wl,--end-group")
 set (CMAKE_ASM_FLAGS "${CMAKE_C_FLAGS} -x assembler-with-cpp")

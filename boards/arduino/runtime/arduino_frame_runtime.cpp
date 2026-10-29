@@ -1,8 +1,13 @@
 #include "arduino_frame_runtime.h"
 
+#include <Arduino.h>
+
 #include "core/protocol/identifiers.h"
 
 namespace {
+
+// Millisecond clock handed to the shared HeartbeatService.
+uint32_t trt_now_ms() { return static_cast<uint32_t>(millis()); }
 
 uint16_t error_identifier(trt::core::errors::ErrorCode error) {
     using trt::core::errors::ErrorCode;
@@ -26,7 +31,7 @@ namespace arduino {
 ArduinoFrameRuntime::ArduinoFrameRuntime(transports::ITransport& transport,
                                          core::dispatcher::CommandDispatcher& dispatcher,
                                          core::board::BoardContext& context)
-    : transport_(transport), dispatcher_(dispatcher), context_(context) {}
+    : transport_(transport), dispatcher_(dispatcher), context_(context), heartbeat_(trt_now_ms) {}
 
 void ArduinoFrameRuntime::poll() {
     uint8_t received[32]{};
@@ -34,6 +39,8 @@ void ArduinoFrameRuntime::poll() {
     for (size_t index = 0; index < length; ++index) {
         accept_byte(received[index]);
     }
+    // Presence indicator for TRT-cli `trt listen` (shared logic in core/services).
+    heartbeat_.poll(transport_, context_.info().board_id);
 }
 
 void ArduinoFrameRuntime::accept_byte(uint8_t value) {

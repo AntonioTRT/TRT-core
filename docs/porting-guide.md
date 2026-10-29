@@ -79,6 +79,16 @@ Wire parser and dispatcher through queues:
 
 Ensure mandatory commands are registered and routed.
 
+### 6a. Runtime Heartbeat
+
+Every port must emit the HEARTBEAT event (see `event-system.md`):
+
+1. Provide a millisecond clock (for example `millis()`).
+2. Own a `core::services::HeartbeatService` constructed with that clock.
+3. Call `poll(transport, board_id)` from the runtime loop, at least once per second.
+
+Heartbeat is a presence indicator only. It does not replace PING, FW_VERSION, BOARD_VERSION or CAPABILITIES.
+
 ### 7. State Machine Bootstrap
 
 Initialize state machine and guarantee valid startup sequence:
@@ -142,6 +152,7 @@ Blocking message-wait loops are not allowed.
 4. INFO and STATUS correctness.
 5. CAPABILITIES correctness.
 6. Unknown-command error path verification.
+7. Heartbeat visible with `trt listen` (about one `HEARTBEAT` per second).
 
 ## Port Validation Checklist
 

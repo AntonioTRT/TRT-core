@@ -42,3 +42,5 @@ Install PlatformIO before running the workflow:
 python -m pip install platformio
 python -m pip install truststore
 ```
+
+For ESP32 boards (`BOARD` starting with `esp32`), the uploader stages `boards/esp32/runtime` instead of `boards/arduino/runtime`, plus `trt-core/interfaces` and `trt-core/modules`, and requires `TRT_HAS_STL = 1`. See `boards/esp32/README.md`.

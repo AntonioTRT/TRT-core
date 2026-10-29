@@ -22,6 +22,17 @@ Compatibility rule:
 
 - Every TRT-compatible board MUST implement all identifiers above.
 
+## Response and Event Identifiers
+
+| ID (hex) | Name | Direction | Notes |
+|---|---|---|---|
+| 0x8001 | ACK | Board -> Host | Response |
+| 0x8002 | NACK | Board -> Host | Response |
+| 0x8003 | DATA | Board -> Host | Response |
+| 0x9001 | HEARTBEAT | Board -> Host | Event, sent with FLAGS `0x02`; not a reply to any request. See `event-system.md`. |
+
+HEARTBEAT is a runtime presence indicator. It does not replace discovery (FW_VERSION, BOARD_VERSION, CAPABILITIES, BUILD_ID).
+
 ## Mandatory Runtime Behavior
 
 1. Known mandatory command IDs are always recognized.

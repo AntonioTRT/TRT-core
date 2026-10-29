@@ -19,6 +19,15 @@ enum class CommandId : uint16_t {
     kBuildId = 0x0007,
 };
 
+// FLAGS bits (wire format reserves: response, event, broadcast, debug).
+// Event frames are unsolicited board -> host messages; they are not replies to a request.
+constexpr uint8_t kFlagEvent = 0x02;
+
+// Board -> host event identifiers (0x9000 range, separate from commands and responses).
+enum class EventId : uint16_t {
+    kHeartbeat = 0x9001,
+};
+
 enum class ResponseId : uint16_t {
     kAck = 0x8001,
     kNack = 0x8002,

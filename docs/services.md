@@ -47,6 +47,13 @@ Services are platform-agnostic by contract and use interface abstractions for bo
 - Loads defaults and persistent values into Configuration Manager.
 - Exposes runtime configuration snapshots to other services.
 
+### Heartbeat Service
+
+- Implemented in `core/services/heartbeat_service.*`, shared by all platforms.
+- Receives a millisecond clock from the board runtime and is polled from the frame runtime.
+- Emits the HEARTBEAT event (FLAGS `0x02`, COMMAND `0x9001`) about once per second through `ITransport`.
+- Presence indicator only; discovery commands are unaffected. See `event-system.md`.
+
 ## Service Lifecycle in Main Loop
 
 Recommended per-iteration order:

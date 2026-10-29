@@ -7,6 +7,7 @@
 #include "core/dispatcher/command_dispatcher.h"
 #include "core/protocol/encoder.h"
 #include "core/protocol/parser.h"
+#include "core/services/heartbeat_service.h"
 #include "transports/transport.h"
 
 namespace trt {
@@ -33,6 +34,7 @@ class ArduinoFrameRuntime {
     core::board::BoardContext& context_;
     core::protocol::ProtocolParser parser_;
     core::protocol::ProtocolEncoder encoder_;
+    core::services::HeartbeatService heartbeat_;
     uint8_t frame_buffer_[kMaxFrameSize]{};
     size_t frame_length_ = 0;
 };

@@ -69,7 +69,13 @@ Rationale:
 - Initial value: 0x00
 - Purpose: reserved extension space
 
-Planned future flag classes:
+Defined flag bits:
+
+- `0x02` EVENT: unsolicited board -> host frame (not a reply to a request). Used by the heartbeat (COMMAND `0x9001`, see `event-system.md`).
+
+Multi-byte fields are transmitted big-endian (most significant byte first).
+
+Remaining planned flag classes:
 
 1. Response
 2. Event

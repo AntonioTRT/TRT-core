@@ -43,6 +43,8 @@ TRT_MAX_FRAME_SIZE = 64
 BOARD_NAME = PROJECT
 BOARD_TYPE = BOARD.upper()
 BOARD_REVISION = "UNSPECIFIED"
+# Runtime directory under boards/: ESP32 PlatformIO boards ("esp32dev", ...) use boards/esp32/runtime.
+BOARD_FAMILY = "esp32" if BOARD.lower().startswith("esp32") else "arduino"
 
 # ============================================================
 # PATHS
@@ -259,10 +261,22 @@ def stage_sources():
         )
     shutil.copytree(ROOT / "trt-core" / "transports", BUILD_ROOT / "src" / "transports")
     shutil.copytree(ROOT / "trt-core" / "core" / "config", BUILD_ROOT / "src" / "core" / "config")
+    if BOARD_FAMILY == "esp32":
+        # ESP32 builds the full (TRT_HAS_STL=1) runtime path: BoardContext also needs
+        # the interface headers and ModuleManager. Set TRT_HAS_STL = 1 above.
+        shutil.copytree(ROOT / "trt-core" / "interfaces", BUILD_ROOT / "src" / "interfaces")
+        shutil.copytree(ROOT / "trt-core" / "modules", BUILD_ROOT / "src" / "modules")
     shutil.copytree(
-        ROOT / "boards" / "arduino" / "runtime",
+        ROOT / "boards" / BOARD_FAMILY / "runtime",
         BUILD_ROOT / "src" / "trt_runtime",
     )
+    if BOARD_FAMILY == "esp32":
+        # The wrapper below uses the shared Arduino-core application-serial sink.
+        for name in ("arduino_application_serial.h", "arduino_application_serial.cpp"):
+            shutil.copy2(
+                ROOT / "boards" / "arduino" / "runtime" / name,
+                BUILD_ROOT / "src" / "trt_runtime" / name,
+            )
 
     application_serial = "Serial1" if REDIRECT_APPLICATION_SERIAL_TO_SERIAL1 else "trt_application_serial"
     application_source = SKETCH.read_text(encoding="utf-8")

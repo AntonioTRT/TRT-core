@@ -17,6 +17,7 @@ This document defines the strict separation between host-issued commands and boa
 - Direction: Board -> Host
 - Purpose: report observed runtime facts and transitions
 - Examples: ENCODER_ROTATED, BUTTON_CLICKED, TEMPERATURE_WARNING
+- Implemented today: HEARTBEAT (FLAGS `0x02`, COMMAND `0x9001`, about once per second). It is a runtime presence indicator and does not replace discovery. See `event-system.md`.
 
 ## Design Rule
 

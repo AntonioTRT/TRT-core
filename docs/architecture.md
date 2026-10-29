@@ -95,6 +95,8 @@ Events:
 
 This separation avoids host polling ownership and preserves autonomous runtime behavior.
 
+The Runtime Heartbeat is the first implemented event: a small EVENT-flagged frame (COMMAND `0x9001`) emitted about once per second by the shared `HeartbeatService`. It indicates runtime presence only and does not replace discovery. See docs/event-system.md.
+
 Mandatory command set definition is maintained in docs/commands-v0.1.md.
 Wire-format and identifier authority is maintained in docs/protocol.md.
 
