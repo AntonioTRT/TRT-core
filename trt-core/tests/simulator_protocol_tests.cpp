@@ -156,7 +156,7 @@ int main() {
     }
 
     {
-        auto response = exchange(board, 12, static_cast<uint16_t>(CommandId::kActiveProgram));
+        auto response = exchange(board, 12, static_cast<uint16_t>(CommandId::kActiveMode));
         assert(response.command == static_cast<uint16_t>(ResponseId::kNack));
         assert(response.payload == u16_to_be(static_cast<uint16_t>(ErrorId::kUnsupportedCommand)));
     }

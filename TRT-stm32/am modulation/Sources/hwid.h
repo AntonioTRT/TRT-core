@@ -8,7 +8,7 @@
 //
 // A pin tied to VCC reads 1, a pin tied to GND or left open reads 0 (internal pull-down),
 // so a carrier board with no daughter board fitted reads HWID 0.
-// Example: D3=GND, D4=VCC, D5=GND, D6=GND -> 0b0010 -> HWID 2 (app_0002_analog_family).
+// Example: D3=GND, D4=VCC, D5=GND, D6=GND -> 0b0010 -> HWID 0010 -> mode_0002_analog. Codes: TRT_CHAINING_SPEC_v0.1 D-09.
 //
 // Call once at boot, before the application configures any pins. The ID pins are left as inputs
 // with pull-down.

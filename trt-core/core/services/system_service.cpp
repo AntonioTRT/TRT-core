@@ -305,24 +305,24 @@ CommandResult get_runtime(const trt::core::protocol::Frame&, trt::core::board::B
     return result;
 }
 
-// ACTIVE_PROGRAM: name of the application on the board, as declared in BoardInfo.
-CommandResult get_active_program(const trt::core::protocol::Frame&, trt::core::board::BoardContext& context) {
+// ACTIVE_MODE: name of the mode installed on the board (mode_<ID>_<name>), as declared in BoardInfo.
+CommandResult get_active_mode(const trt::core::protocol::Frame&, trt::core::board::BoardContext& context) {
     CommandResult result;
 #if TRT_HAS_STL
-    const auto& program = context.info().active_program;
-    if (program.empty()) {
+    const auto& mode = context.info().active_mode;
+    if (mode.empty()) {
         result.error = ErrorCode::kUnsupportedCommand;
         return result;
     }
-    result.payload.assign(program.begin(), program.end());
+    result.payload.assign(mode.begin(), mode.end());
 #else
-    const char* program = context.info().active_program;
-    if (program[0] == '\0') {
+    const char* mode = context.info().active_mode;
+    if (mode[0] == '\0') {
         result.error = ErrorCode::kUnsupportedCommand;
         return result;
     }
-    while (program[result.payload_length] != '\0' && result.payload_length < sizeof(result.payload)) {
-        result.payload[result.payload_length] = static_cast<uint8_t>(program[result.payload_length]);
+    while (mode[result.payload_length] != '\0' && result.payload_length < sizeof(result.payload)) {
+        result.payload[result.payload_length] = static_cast<uint8_t>(mode[result.payload_length]);
         ++result.payload_length;
     }
 #endif
@@ -363,7 +363,7 @@ void SystemService::register_commands(dispatcher::CommandRegistry& registry) con
     registry.register_handler(static_cast<uint16_t>(protocol::CommandId::kBuildId), get_build_id);
     registry.register_handler(static_cast<uint16_t>(protocol::CommandId::kUptime), get_uptime);
     registry.register_handler(static_cast<uint16_t>(protocol::CommandId::kRuntime), get_runtime);
-    registry.register_handler(static_cast<uint16_t>(protocol::CommandId::kActiveProgram), get_active_program);
+    registry.register_handler(static_cast<uint16_t>(protocol::CommandId::kActiveMode), get_active_mode);
 }
 
 void SystemService::register_hwid_command(dispatcher::CommandRegistry& registry) const {

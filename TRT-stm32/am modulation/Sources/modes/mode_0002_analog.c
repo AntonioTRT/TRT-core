@@ -1,12 +1,12 @@
-#include "app_selector.h"
+#include "mode_selector.h"
 
-#if ACTIVE_PROGRAM == APP_0002_ANALOG_FAMILY
+#if ACTIVE_MODE == MODE_0002_ANALOG
 
 #include <stdint.h>
-#include "app_program.h"
-#include "app_time.h"
+#include "mode.h"
+#include "mode_time.h"
 
-// Analog family (HWID 2). Pulse train on DAC channel 1 / PA4 (Arduino A2), same output as the signal
+// Analog family mode (HWID 0002). Pulse train on DAC channel 1 / PA4 (Arduino A2), same output as the signal
 // generator example: 3.3 V / 0 V, 1 ms high + 1 ms low (500 Hz, 50 % duty).
 
 #define RCC_IOPENR   (*(volatile uint32_t *)(0x4002102C))
@@ -20,9 +20,9 @@
 static uint32_t last_edge_us;
 static uint8_t level_high;
 
-const char program_name[] = "app_0002_analog_family";
+const char mode_name[] = "mode_0002_analog";
 
-void program_init(void)
+void mode_init(void)
 {
     RCC_IOPENR  |= (1U << 0);            // GPIOA clock
     RCC_APB1ENR |= (1U << 29);           // DAC clock
@@ -30,12 +30,12 @@ void program_init(void)
     DAC_CR      |= (1U << 0);            // enable DAC channel 1
     DAC_DHR12R1 = 4095U;
     level_high = 1;
-    last_edge_us = app_time_us();
+    last_edge_us = mode_time_us();
 }
 
-void program_loop(void)
+void mode_loop(void)
 {
-    const uint32_t now = app_time_us();
+    const uint32_t now = mode_time_us();
     if ((uint32_t)(now - last_edge_us) >= PULSE_HALF_PERIOD_US)
     {
         last_edge_us += PULSE_HALF_PERIOD_US;  // keep the period free of loop jitter
@@ -44,4 +44,4 @@ void program_loop(void)
     }
 }
 
-#endif /* APP_0002_ANALOG_FAMILY */
+#endif /* MODE_0002_ANALOG */

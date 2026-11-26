@@ -47,8 +47,8 @@ set (RUNTIME_LIBRARY          "--specs=nano.specs")
 set (RUNTIME_LIBRARY_SYSCALLS "--specs=nosys.specs")
 
 
-# Sources/ is searched recursively: main.c (launcher), app_launcher.c, and one
-# programs/app_<HWID>_<name>.c per application. Adding an application needs no edit here.
+# Sources/ is searched recursively: main.c (launcher), mode_launcher.c, and one
+# modes/mode_<ID>_<name>.c per mode. Adding a mode needs no edit here.
 file (GLOB_RECURSE PROJECT_SOURCES_C CONFIGURE_DEPENDS "Sources/*.c")
 
 # TRT-core is consumed directly from its single source location in the repo
@@ -61,7 +61,7 @@ file (GLOB PROJECT_SOURCES_TRT_MODULES_CPP CONFIGURE_DEPENDS "${TRT_CORE_DIR}/mo
 file (GLOB PROJECT_SOURCES_TRT_STM32_CPP CONFIGURE_DEPENDS "${TRT_STM32_DIR}/*.cpp")
 
 set (PROJECT_SOURCES
-	# Sources/**/*.c is discovered automatically; add new applications under Sources/programs/, no edits needed here.
+	# Sources/**/*.c is discovered automatically; add new modes under Sources/modes/, no edits needed here.
 	Startup/startup_stm32l073rztx.s
 	${PROJECT_SOURCES_C}
 	${PROJECT_SOURCES_TRT_CORE_CPP}
@@ -74,12 +74,12 @@ set (PROJECT_DEFINES
 
     )
 
-# Optional application override, e.g. -DACTIVE_PROGRAM=APP_0002_ANALOG_FAMILY
-# (used by `trt build stm32 <app>`). When unset, Sources/app_selector.h decides,
+# Optional application override, e.g. -DACTIVE_MODE=MODE_0002_ANALOG
+# (used by `trt build stm32 <mode>`). When unset, Sources/mode_selector.h decides,
 # so the STM32CubeIDE workflow is unchanged.
-set (ACTIVE_PROGRAM "" CACHE STRING "Application ID override (APP_<HWID>_<NAME>)")
-if (ACTIVE_PROGRAM)
-	list (APPEND PROJECT_DEFINES "ACTIVE_PROGRAM=${ACTIVE_PROGRAM}")
+set (ACTIVE_MODE "" CACHE STRING "Mode override (MODE_<ID>_<NAME>)")
+if (ACTIVE_MODE)
+	list (APPEND PROJECT_DEFINES "ACTIVE_MODE=${ACTIVE_MODE}")
 endif()
 
 set (PROJECT_INCLUDES

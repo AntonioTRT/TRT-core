@@ -1,6 +1,6 @@
 # STM32 TRT-Core Integration Plan
 
-> **Status: implemented. This is the original plan; its "Current ..." sections describe the state before integration and are no longer accurate.** For what exists today see [platform-status.md](platform-status.md) and [stm32-applications.md](stm32-applications.md).
+> **Status: implemented. This is the original plan; its "Current ..." sections describe the state before integration and are no longer accurate.** For what exists today see [platform-status.md](platform-status.md) and [stm32-modes.md](stm32-modes.md).
 
 ## Current TRT-Core State
 
@@ -15,7 +15,7 @@ Arduino is the only hardware target integrated end-to-end today. `boards/arduino
 Two STM32-related things exist and are currently unconnected:
 
 - `boards/stm32/` — the architecturally-designated TRT-core integration boundary. Contains only a README and `.gitkeep`; no code.
-- `TRT-stm32/am modulation/` — a standalone STM32CubeIDE (CMake/Ninja) project for an STM32L073RZ. It has a generic `main.c` launcher (`app_init()`/`app_loop()`) selecting between placeholder "programs" via `app_selector.h`, and its `CMakeLists.txt` auto-discovers `Sources/*.c`. It has no dependency on `trt-core`, implements no `ITransport`, and is not touched by `tools/upload.py`.
+- `TRT-stm32/am modulation/` — a standalone STM32CubeIDE (CMake/Ninja) project for an STM32L073RZ. It has a generic `main.c` launcher (`app_init()`/`app_loop()`) selecting between placeholder "programs" via `mode_selector.h`, and its `CMakeLists.txt` auto-discovers `Sources/*.c`. It has no dependency on `trt-core`, implements no `ITransport`, and is not touched by `tools/upload.py`.
 
 ## Why STM32 Should Integrate TRT-Core as a Library
 

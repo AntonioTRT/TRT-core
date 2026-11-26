@@ -12,3 +12,7 @@ Integration responsibilities:
 
 TRT-core architecture remains unchanged; only STM32 adapters and board-specific wiring live here.
 
+`runtime/` is the adapter used by the STM32CubeIDE project `TRT-stm32/am modulation`: it receives the
+HWID (`trt_runtime_set_hwid`) and the installed mode name (`trt_runtime_set_active_mode`) from the mode
+launcher and registers the HWID query. Modes and the update workflow: `docs/modes.md`, `docs/stm32-modes.md`.
+

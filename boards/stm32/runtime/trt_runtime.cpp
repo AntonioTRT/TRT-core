@@ -14,7 +14,7 @@
 
 namespace {
 
-const char* g_active_program = "";
+const char* g_active_mode = "";
 bool g_has_hwid = false;
 uint16_t g_hwid = 0;
 
@@ -29,7 +29,7 @@ class Runtime {
                     trt_profile::kBoardRevision,
                     trt_profile::kFirmwareVersion,
                     trt_profile::kBuildId,
-                    g_active_program},
+                    g_active_mode},
                    trt::core::capabilities::CapabilityManager{},
                    transport_,
                    trt::modules::ModuleManager{}),
@@ -62,7 +62,7 @@ Runtime& runtime() {
 
 }  // namespace
 
-void trt_runtime_set_active_program(const char* name) { g_active_program = name != nullptr ? name : ""; }
+void trt_runtime_set_active_mode(const char* name) { g_active_mode = name != nullptr ? name : ""; }
 
 void trt_runtime_set_hwid(uint16_t hwid) {
     g_hwid = hwid;

@@ -1,8 +1,8 @@
 # TRT-core en NUCLEO-L073RZ
 
-> Proyecto **legacy**. El flujo actual (aplicaciones `app_<HWID>_<name>`, HWID y
+> Proyecto **legacy**. El flujo actual (modos `mode_<ID>_<name>`, HWID y
 > `trt board update`) usa el proyecto STM32CubeIDE `am modulation`: ver
-> `../docs/stm32-applications.md` y `../docs/hwid-and-firmware-update.md`.
+> `../docs/modes.md`, `../docs/stm32-modes.md` y `../docs/hwid-and-firmware-update.md`.
 
 Proyecto PlatformIO para integrar el runtime compartido de `trt-core` en una
 NUCLEO-L073RZ (STM32L073RZT6). El firmware compila directamente las fuentes de

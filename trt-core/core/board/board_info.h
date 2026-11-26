@@ -26,11 +26,11 @@ struct BoardInfo {
     uint8_t firmware_version[3]{};
 #endif
     uint32_t build_id = 0;
-    // Name of the application running on the board; empty when the board has no such concept.
+    // Mode installed on the board (mode_<ID>_<name>, reported by ACTIVE_MODE); empty when none is declared.
 #if TRT_HAS_STL
-    std::string active_program;
+    std::string active_mode;
 #else
-    const char* active_program = "";
+    const char* active_mode = "";
 #endif
 };
 
