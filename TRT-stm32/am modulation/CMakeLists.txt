@@ -38,7 +38,9 @@ set (MFLOAT_ABI_MIX                   "-mfloat-abi=softfp")
 ###################### VARIABLES ######################################
 set (PROJECT_NAME             "trt01")
 set (PROJECT_TYPE             "exe")
-set (LINKER_SCRIPT            "../STM32L073RZTX_FLASH.ld")
+# Relative to the build directory (the linker runs there), so it resolves from CubeIDE's Debug/
+# and from the CLI's build/<app>/ alike, and contains no space from "am modulation".
+file (RELATIVE_PATH LINKER_SCRIPT "${CMAKE_BINARY_DIR}" "${CMAKE_CURRENT_SOURCE_DIR}/STM32L073RZTX_FLASH.ld")
 set (MCPU                     "-mcpu=Cortex-M0plus")
 set (MFLOAT_ABI               "")
 set (RUNTIME_LIBRARY          "--specs=nano.specs")
@@ -46,7 +48,7 @@ set (RUNTIME_LIBRARY_SYSCALLS "--specs=nosys.specs")
 
 
 # Sources/ is searched recursively: main.c (launcher), app_launcher.c, and one
-# programs/program_<name>.c per application. Adding an application needs no edit here.
+# programs/app_<HWID>_<name>.c per application. Adding an application needs no edit here.
 file (GLOB_RECURSE PROJECT_SOURCES_C CONFIGURE_DEPENDS "Sources/*.c")
 
 # TRT-core is consumed directly from its single source location in the repo
@@ -59,7 +61,7 @@ file (GLOB PROJECT_SOURCES_TRT_MODULES_CPP CONFIGURE_DEPENDS "${TRT_CORE_DIR}/mo
 file (GLOB PROJECT_SOURCES_TRT_STM32_CPP CONFIGURE_DEPENDS "${TRT_STM32_DIR}/*.cpp")
 
 set (PROJECT_SOURCES
-	# Sources/**/*.c is discovered automatically; add new programs under Sources/programs/, no edits needed here.
+	# Sources/**/*.c is discovered automatically; add new applications under Sources/programs/, no edits needed here.
 	Startup/startup_stm32l073rztx.s
 	${PROJECT_SOURCES_C}
 	${PROJECT_SOURCES_TRT_CORE_CPP}
@@ -72,10 +74,10 @@ set (PROJECT_DEFINES
 
     )
 
-# Optional application override, e.g. -DACTIVE_PROGRAM=PROGRAM_PULSE_TRAIN
-# (used by `trt flash stm32 <program>`). When unset, Sources/app_selector.h decides,
+# Optional application override, e.g. -DACTIVE_PROGRAM=APP_0002_ANALOG_FAMILY
+# (used by `trt build stm32 <app>`). When unset, Sources/app_selector.h decides,
 # so the STM32CubeIDE workflow is unchanged.
-set (ACTIVE_PROGRAM "" CACHE STRING "Application ID override (PROGRAM_<NAME>)")
+set (ACTIVE_PROGRAM "" CACHE STRING "Application ID override (APP_<HWID>_<NAME>)")
 if (ACTIVE_PROGRAM)
 	list (APPEND PROJECT_DEFINES "ACTIVE_PROGRAM=${ACTIVE_PROGRAM}")
 endif()

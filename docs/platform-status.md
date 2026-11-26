@@ -1,6 +1,6 @@
 # Platform status and cross-platform architecture
 
-State of the repository today. For the wire format see `protocol-v0.1-wire-format.md`, for commands `commands-v0.1.md`, for heartbeat `event-system.md`, for STM32 applications `stm32-applications.md`.
+State of the repository today. For the wire format see `protocol-v0.1-wire-format.md`, for commands `commands-v0.1.md`, for heartbeat `event-system.md`, for STM32 applications `stm32-applications.md`, for HWID and the update workflow `hwid-and-firmware-update.md`.
 
 ## Architecture overview
 
@@ -29,6 +29,7 @@ TRT-CLI (host)  <-- serial, TRT V0.1 frames -->  board runtime  -->  shared TRT-
 | UPTIME | 0x0008 | DATA, 4 bytes big-endian ms since boot (NACK unsupported if the runtime supplies no clock) |
 | RUNTIME | 0x0009 | DATA, 1 byte, 0x01 RUNNING |
 | ACTIVE_PROGRAM | 0x000A | DATA, ASCII application name (NACK unsupported if none declared) |
+| HWID | 0x000B | DATA, 2 bytes big-endian daughter-board hardware ID (opt-in: STM32 CubeIDE runtime only; NACK unsupported elsewhere) |
 
 Where the values come from: UPTIME uses the millisecond clock the runtime already gives `HeartbeatService` (set on `BoardContext`); ACTIVE_PROGRAM is `BoardInfo::active_program` (Arduino: the upload project name; ESP32: `esp32_discovery`; STM32 CubeIDE: the `program_name` of the selected application; PlatformIO STM32 and the simulator: none, so unsupported). Build date/time are not available in TRT-Core and are not reported.
 
@@ -36,12 +37,14 @@ Exception: the PlatformIO STM32 runtime replaces STATUS with a version that repo
 
 ## Platform support
 
-| Platform | Runtime | Board ID | Build workflow | Flash workflow | Heartbeat | Hardware validation |
+Terminology (see `hwid-and-firmware-update.md`): **board address** = the TRT communication address in every frame and CLI command (101, 201, 301; `board_id` / `kBoardId` in code); **Board ID** = carrier-board identifier, not implemented yet (planned: ADC resistor divider); **HWID** = daughter-board identifier read from ID pins; **Application ID** = installed application, `app_<HWID>_<name>`.
+
+| Platform | Runtime | Board address | Build workflow | Flash workflow | Heartbeat | Hardware validation |
 |---|---|---|---|---|---|---|
 | Arduino Uno (AVR) | `boards/arduino/runtime` | set in `tools/upload.py` (101) | `tools/upload.py` (PlatformIO) | same step (upload) | Yes (`millis()`) | Uno flashed and answering through TRT-CLI (earlier milestone, before PING/INFO/STATUS moved into `SystemService`) |
 | ESP32 | `boards/esp32/runtime` | 301 (profile header) | `tools/upload.py`, `BOARD = "esp32*"` | same step | Yes (`millis()`) | None recorded in these repositories |
-| STM32 NUCLEO-L073RZ, CubeIDE | `boards/stm32/runtime` + `TRT-stm32/am modulation` | 201 (`stm32_board_profile.h`) | `trt build stm32 <program>` (CMake) or STM32CubeIDE | `trt flash stm32 [program]` (STM32CubeProgrammer) or CubeIDE | Yes (SysTick) | None yet (no toolchain on the dev machine) |
-| STM32 NUCLEO-L073RZ, PlatformIO | `TRT-stm32/src` (own runtime, GPIO/DAC/LED capabilities) | 2 | `pio run -d TRT-stm32` | `trt flash stm32 --platformio` | Yes in current source (HAL tick) | COM20 board answers all six commands; it runs an older image (build 000000) that sends no heartbeat |
+| STM32 NUCLEO-L073RZ, CubeIDE | `boards/stm32/runtime` + `TRT-stm32/am modulation` | 201 (`stm32_board_profile.h`) | `trt build stm32 <app>` (CMake) or STM32CubeIDE | `trt flash stm32 [app]` (STM32CubeProgrammer) or CubeIDE; `trt board update <address>` selects by HWID | Yes (SysTick) | 2026-11-26 on COM9: all five applications built; idle, blink and analog family flashed and observed; HWID read; `trt board update` validated end to end; USART overrun lock-up found and fixed |
+| STM32 NUCLEO-L073RZ, PlatformIO | `TRT-stm32/src` (own runtime, GPIO/DAC/LED capabilities) | 2 | `pio run -d TRT-stm32` | `trt flash stm32 --platformio` | Yes in current source (HAL tick) | COM20 board answers all six commands; it runs an older image (build 000000) that sends no heartbeat. The COM9 board ran such an image until 2026-11-26 (no HWID/ACTIVE_PROGRAM); it now runs the CubeIDE firmware |
 | Simulator | `trt-core/simulator` | - | CMake | - | No | Protocol tests (`trt_tests`) |
 | RP2040 | none | - | - | - | - | - |
 
@@ -51,23 +54,24 @@ Discovery (all hardware runtimes, from source): PING, FW_VERSION, BOARD_VERSION,
 
 - **Arduino / ESP32**: `python tools/upload.py` stages an isolated PlatformIO project under `.trt-build/<project>/` from the shared sources and uploads it; a `build_registry.csv` row is added after a successful build and upload. See `tools/README.md`.
 - **STM32 applications** (CubeIDE project):
-  - `trt list-programs stm32` lists the applications.
-  - `trt build stm32 <program>` builds one with TRT-Core included and stores `artifacts/<program>/<program>.elf` plus `artifacts/latest.json`; it never flashes.
-  - `trt flash stm32 [program]` flashes the latest (or the named) stored artifact with `STM32_Programmer_CLI`; it never builds.
+  - `trt list-programs stm32` lists the applications (`app_<HWID>_<name>`).
+  - `trt build stm32 <app>` builds one with TRT-Core included and stores `artifacts/<app>/<app>.elf` plus `artifacts/latest.json`; it never flashes.
+  - `trt flash stm32 [app]` flashes the latest (or the named) stored artifact with `STM32_Programmer_CLI`; it never builds.
+  - `trt board update <address> [--check]` reads the board's HWID and installed application and, on mismatch, builds, flashes and verifies the matching application (`hwid-and-firmware-update.md`).
   - STM32CubeIDE builds the same project unchanged; the application is chosen by `ACTIVE_PROGRAM` in `Sources/app_selector.h`.
 - **STM32 PlatformIO project**: `trt flash stm32 --platformio` builds and uploads `TRT-stm32`.
-- Requirements: `cmake`, `arm-none-eabi-gcc` and `STM32_Programmer_CLI` on `PATH` for the CubeIDE path; PlatformIO plus a reachable platform download (corporate networks need `truststore`) for the PlatformIO paths.
+- Requirements: `cmake`, `arm-none-eabi-gcc` and `STM32_Programmer_CLI` for the CubeIDE path, on `PATH` or bundled with STM32CubeIDE under `C:\ST` (found automatically); PlatformIO plus a reachable platform download (corporate networks need `truststore`) for the PlatformIO paths.
 
 ## STM32 application workflow
 
-One CubeIDE project (`TRT-stm32/am modulation`), one TRT-Core. `main.c` is a launcher; `app_launcher.c` starts and polls TRT-Core for every application; each application is `Sources/programs/program_<name>.c` implementing `program_init()` / `program_loop()`. Applications today: `program_blink`, `program_pulse_train`, `program_idle`. Details and the procedure to add one: `stm32-applications.md`.
+One CubeIDE project (`TRT-stm32/am modulation`), one TRT-Core. `main.c` is a launcher; `app_launcher.c` reads the HWID, then starts and polls TRT-Core for every application; each application is `Sources/programs/app_<HWID>_<name>.c` implementing `program_init()` / `program_loop()`, and its ID equals the HWID of the daughter board it drives. Applications today: `app_0000_idle`, `app_0001_blink`, `app_0002_analog_family`, `app_0003_keypad_family` and `app_0004_encoder_family` (the last two are placeholders). Details and the procedure to add one: `stm32-applications.md`; HWID and update workflow: `hwid-and-firmware-update.md`.
 
 ## Host side (TRT-CLI)
 
-Read-only queries: `trt board <id|version|build-id|revision|name|type|id|runtime|active-program|uptime|transport> ` - see `cli-reference.md` in TRT-CLI. `transport` is answered by the host; the rest ask the board and report "unsupported" (exit code 2) when the firmware predates the query.
+Read-only queries: `trt board <id|version|build-id|revision|name|type|runtime|active-program|hwid|uptime|transport> <address>` - see `cli-reference.md` in TRT-CLI. `transport` is answered by the host; the rest ask the board and report "unsupported" (exit code 2) when the firmware predates the query.
 
-`trt discover` / `trt boards` probe each serial port. The first probe sends PING and INFO (named `_probe_stm32` but protocol-generic); if it fails, a second probe uses BOARD_VERSION, FW_VERSION, CAPABILITIES and BUILD_ID. Boards that predate PING/INFO/STATUS in `SystemService` are found by the second probe, and report revision `-` and the build ID as serial; reflashed boards are found by the first. `trt listen` and `trt board <id> listen` print HEARTBEAT events; request/response commands skip event frames.
+`trt boards`, `trt discover` and `trt board info <address>` show the same status per board: name, firmware + build, installed application, HWID `read / expected` (e.g. `0010 / 0010`) and `MATCH` / `MISMATCH` / `NO HWID` / `NO APP`, with the `trt board update <address>` hint on a mismatch; `board info` adds port, revision, protocol, serial and capabilities (`hwid-and-firmware-update.md`). `trt discover` / `trt boards` probe each serial port. The first probe sends PING and INFO (named `_probe_stm32` but protocol-generic); if it fails, a second probe uses BOARD_VERSION, FW_VERSION, CAPABILITIES and BUILD_ID. Boards that predate PING/INFO/STATUS in `SystemService` are found by the second probe, and report revision `-` and the build ID as serial; reflashed boards are found by the first. `trt listen` and `trt board listen <address>` print HEARTBEAT events; request/response commands skip event frames.
 
 ## Not verified
 
-The shared `SystemService` changes (PING, INFO, STATUS, UPTIME, RUNTIME, ACTIVE_PROGRAM, INFO family field, Uno handler table 4 -> 12 entries, simulator error mapping) have not been compiled or run: the development machine has no C++ compiler. Re-measure Uno RAM/flash, rebuild each platform, reflash, and re-run `trt discover` and `trt stm32 test`.
+The shared `SystemService` changes (PING, INFO, STATUS, UPTIME, RUNTIME, ACTIVE_PROGRAM, HWID, INFO family field, BUILD_ID formatting without `std::ostringstream`) are compiled and run on the STM32 CubeIDE target only (ARM GCC from STM32CubeIDE, 2026-11-26). They have not been compiled for the Uno, ESP32 or the simulator: the development machine has no host or AVR C++ compiler outside PlatformIO. In particular the Uno handler table (4 -> 12 entries) and the simulator error mapping are unverified. Re-measure Uno RAM/flash, rebuild each platform, reflash, and re-run `trt discover` and `trt stm32 test`.

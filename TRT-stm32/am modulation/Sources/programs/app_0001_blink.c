@@ -1,6 +1,6 @@
 #include "app_selector.h"
 
-#if ACTIVE_PROGRAM == PROGRAM_BLINK
+#if ACTIVE_PROGRAM == APP_0001_BLINK
 
 #include <stdint.h>
 #include "app_program.h"
@@ -14,7 +14,7 @@
 
 static uint32_t last_toggle_us;
 
-const char program_name[] = "program_blink";
+const char program_name[] = "app_0001_blink";
 
 void program_init(void)
 {
@@ -33,4 +33,4 @@ void program_loop(void)
     }
 }
 
-#endif /* PROGRAM_BLINK */
+#endif /* APP_0001_BLINK */

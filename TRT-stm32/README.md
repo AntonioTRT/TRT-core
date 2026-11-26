@@ -1,5 +1,9 @@
 # TRT-core en NUCLEO-L073RZ
 
+> Proyecto **legacy**. El flujo actual (aplicaciones `app_<HWID>_<name>`, HWID y
+> `trt board update`) usa el proyecto STM32CubeIDE `am modulation`: ver
+> `../docs/stm32-applications.md` y `../docs/hwid-and-firmware-update.md`.
+
 Proyecto PlatformIO para integrar el runtime compartido de `trt-core` en una
 NUCLEO-L073RZ (STM32L073RZT6). El firmware compila directamente las fuentes de
 `trt-core/core` y `trt-core/modules`; no mantiene copias del framework en este
@@ -32,8 +36,9 @@ proyecto.
 - LD2 conmuta cada 500 ms como heartbeat del bucle principal. B1 en PC13 está
   configurado como entrada con pull-up y se interpreta activo en nivel bajo;
   mantenerlo pulsado hace parpadear LD2 inmediatamente cada 100 ms.
-- Board ID: `0x0002`; nombre: `NUCLEO-L073RZ`; versión del firmware: `0.1.0`.
-  La revisión se declara como `unspecified` y el número de serie como un
+- Dirección de placa (board address): `0x0002`; nombre: `NUCLEO-L073RZ`; versión del
+  firmware: `0.1.0`. La dirección no es un identificador de hardware (el Board ID de la
+  carrier aún no está implementado). La revisión se declara como `A1` y el número de serie como un
   marcador determinista, no como una lectura del UID del MCU.
 - Capacidades declaradas: SYSTEM, GPIO, LED y DAC. GPIO expone LD2 como pin 5
   y DAC expone el canal 1. No se anuncian comandos de control de periféricos

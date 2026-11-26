@@ -1,12 +1,12 @@
 #include "app_selector.h"
 
-#if ACTIVE_PROGRAM == PROGRAM_PULSE_TRAIN
+#if ACTIVE_PROGRAM == APP_0002_ANALOG_FAMILY
 
 #include <stdint.h>
 #include "app_program.h"
 #include "app_time.h"
 
-// Pulse train on DAC channel 1 / PA4 (Arduino A2), same output as the signal
+// Analog family (HWID 2). Pulse train on DAC channel 1 / PA4 (Arduino A2), same output as the signal
 // generator example: 3.3 V / 0 V, 1 ms high + 1 ms low (500 Hz, 50 % duty).
 
 #define RCC_IOPENR   (*(volatile uint32_t *)(0x4002102C))
@@ -20,7 +20,7 @@
 static uint32_t last_edge_us;
 static uint8_t level_high;
 
-const char program_name[] = "program_pulse_train";
+const char program_name[] = "app_0002_analog_family";
 
 void program_init(void)
 {
@@ -44,4 +44,4 @@ void program_loop(void)
     }
 }
 
-#endif /* PROGRAM_PULSE_TRAIN */
+#endif /* APP_0002_ANALOG_FAMILY */

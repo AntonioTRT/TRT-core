@@ -1,0 +1,24 @@
+#pragma once
+
+#include <stdint.h>
+
+// Hardware ID (HWID) of the attached daughter board, read from the Arduino-header ID pins:
+//
+//   bit 0 = D3 (PB3), bit 1 = D4 (PB5), bit 2 = D5 (PB4), bit 3 = D6 (PB10)
+//
+// A pin tied to VCC reads 1, a pin tied to GND or left open reads 0 (internal pull-down),
+// so a carrier board with no daughter board fitted reads HWID 0.
+// Example: D3=GND, D4=VCC, D5=GND, D6=GND -> 0b0010 -> HWID 2 (app_0002_analog_family).
+//
+// Call once at boot, before the application configures any pins. The ID pins are left as inputs
+// with pull-down.
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+uint16_t hwid_read(void);
+
+#ifdef __cplusplus
+}
+#endif

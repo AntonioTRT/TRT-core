@@ -54,6 +54,13 @@ void BoardContext::set_uptime_clock(UptimeClock clock) { uptime_clock_ = clock; 
 bool BoardContext::has_uptime() const { return uptime_clock_ != nullptr; }
 uint32_t BoardContext::uptime_ms() const { return uptime_clock_ != nullptr ? uptime_clock_() : 0U; }
 
+void BoardContext::set_hwid(uint16_t hwid) {
+    hwid_ = hwid;
+    has_hwid_ = true;
+}
+bool BoardContext::has_hwid() const { return has_hwid_; }
+uint16_t BoardContext::hwid() const { return hwid_; }
+
 }  // namespace board
 }  // namespace core
 }  // namespace trt

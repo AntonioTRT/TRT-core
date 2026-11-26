@@ -31,6 +31,7 @@ Read-only commands appended above the V0.1 mandatory set. They report informatio
 | 0x0008 | UPTIME | Host -> Board | 4 bytes, big-endian milliseconds since boot (needs a clock supplied by the runtime) |
 | 0x0009 | RUNTIME | Host -> Board | 1 byte runtime state: 0x01 RUNNING |
 | 0x000A | ACTIVE_PROGRAM | Host -> Board | ASCII name of the application on the board (unsupported if none is declared) |
+| 0x000B | HWID | Host -> Board | 2 bytes, big-endian hardware ID of the daughter board, read from ID pins at boot (unsupported if the runtime reads none; see `hwid-and-firmware-update.md`) |
 
 The other values a host may want are already served by the V0.1 commands: firmware version (FW_VERSION), hardware revision (BOARD_VERSION), build identifier (BUILD_ID), capabilities (CAPABILITIES), status (STATUS), and the INFO fields (board name, revision, firmware, protocol, serial placeholder, board family). Board ID is in every frame header. The transport is known to the host and is not a firmware query. Build date and build time are not available in TRT-Core and are not reported.
 

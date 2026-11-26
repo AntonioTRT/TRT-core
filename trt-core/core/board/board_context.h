@@ -43,6 +43,12 @@ class BoardContext {
     void set_uptime_clock(UptimeClock clock);
     bool has_uptime() const;
     uint32_t uptime_ms() const;
+
+    // Hardware ID (HWID) of the attached daughter board, read once by the runtime at boot.
+    // Without one, the HWID query is reported as unsupported.
+    void set_hwid(uint16_t hwid);
+    bool has_hwid() const;
+    uint16_t hwid() const;
     capabilities::CapabilityManager& capabilities();
     const capabilities::CapabilityManager& capabilities() const;
 #if TRT_HAS_STL
@@ -68,6 +74,8 @@ class BoardContext {
    private:
     BoardInfo info_;
     UptimeClock uptime_clock_ = nullptr;
+    bool has_hwid_ = false;
+    uint16_t hwid_ = 0;
 #if TRT_HAS_STL
     capabilities::CapabilityManager capability_manager_;
     std::shared_ptr<transports::ITransport> transport_;

@@ -5,8 +5,6 @@
 #if TRT_HAS_STL
 #include <algorithm>
 #include <array>
-#include <iomanip>
-#include <sstream>
 #endif
 
 #include "core/board/board_context.h"
@@ -154,11 +152,18 @@ CommandResult get_capabilities(const trt::core::protocol::Frame&, trt::core::boa
 
 CommandResult get_build_id(const trt::core::protocol::Frame&, trt::core::board::BoardContext& context) {
 #if TRT_HAS_STL
-    std::ostringstream stream;
-    stream << std::setfill('0') << std::setw(6) << context.info().build_id;
-    const auto value = stream.str();
-    return {ErrorCode::kNone, static_cast<uint16_t>(trt::core::protocol::ResponseId::kData),
-            std::vector<uint8_t>(value.begin(), value.end())};
+    // Decimal, zero-padded to at least six digits. Formatted by hand: std::ostringstream would pull
+    // the iostream/locale library (~140 KB) into embedded images and overflow the STM32L073's flash.
+    std::vector<uint8_t> digits;
+    uint32_t value = context.info().build_id;
+    do {
+        digits.insert(digits.begin(), static_cast<uint8_t>('0' + (value % 10U)));
+        value /= 10U;
+    } while (value != 0U);
+    if (digits.size() < 6U) {
+        digits.insert(digits.begin(), 6U - digits.size(), static_cast<uint8_t>('0'));
+    }
+    return {ErrorCode::kNone, static_cast<uint16_t>(trt::core::protocol::ResponseId::kData), digits};
 #else
     CommandResult result;
     uint32_t value = context.info().build_id;
@@ -324,6 +329,24 @@ CommandResult get_active_program(const trt::core::protocol::Frame&, trt::core::b
     return result;
 }
 
+// HWID: hardware ID of the attached daughter board, 2 bytes big-endian.
+CommandResult get_hwid(const trt::core::protocol::Frame&, trt::core::board::BoardContext& context) {
+    CommandResult result;
+    if (!context.has_hwid()) {
+        result.error = ErrorCode::kUnsupportedCommand;
+        return result;
+    }
+    const uint16_t hwid = context.hwid();
+#if TRT_HAS_STL
+    result.payload = {static_cast<uint8_t>(hwid >> 8), static_cast<uint8_t>(hwid & 0xFFU)};
+#else
+    result.payload[0] = static_cast<uint8_t>(hwid >> 8);
+    result.payload[1] = static_cast<uint8_t>(hwid & 0xFFU);
+    result.payload_length = 2;
+#endif
+    return result;
+}
+
 }  // namespace
 
 namespace trt {
@@ -341,6 +364,10 @@ void SystemService::register_commands(dispatcher::CommandRegistry& registry) con
     registry.register_handler(static_cast<uint16_t>(protocol::CommandId::kUptime), get_uptime);
     registry.register_handler(static_cast<uint16_t>(protocol::CommandId::kRuntime), get_runtime);
     registry.register_handler(static_cast<uint16_t>(protocol::CommandId::kActiveProgram), get_active_program);
+}
+
+void SystemService::register_hwid_command(dispatcher::CommandRegistry& registry) const {
+    registry.register_handler(static_cast<uint16_t>(protocol::CommandId::kHwid), get_hwid);
 }
 
 }  // namespace services

@@ -28,6 +28,7 @@
 #define USART2_CR1    (*(volatile uint32_t *)(0x40004400U + 0x00U))
 #define USART2_BRR    (*(volatile uint32_t *)(0x40004400U + 0x0CU))
 #define USART2_ISR    (*(volatile uint32_t *)(0x40004400U + 0x1CU))
+#define USART2_ICR    (*(volatile uint32_t *)(0x40004400U + 0x20U))
 #define USART2_RDR    (*(volatile uint32_t *)(0x40004400U + 0x24U))
 #define USART2_TDR    (*(volatile uint32_t *)(0x40004400U + 0x28U))
 
@@ -35,6 +36,9 @@
 #define USART_CR1_RE   (1U << 2)
 #define USART_CR1_TE   (1U << 3)
 #define USART_ISR_RXNE (1U << 5)
+// Receive errors: parity, framing, noise, overrun. While ORE is set the USART stops receiving,
+// so they must be cleared (ICR uses the same bit positions) or the board goes deaf for good.
+#define USART_ISR_RX_ERRORS (0xFU)
 #define USART_ISR_TXE  (1U << 7)
 
 #define HSI16_FREQUENCY_HZ (16000000U)
@@ -92,6 +96,12 @@ bool Stm32UartTransport::send(const uint8_t* data, size_t length) {
 size_t Stm32UartTransport::receive(uint8_t* buffer, size_t max_length) {
     if (!connected_) {
         return 0;
+    }
+    // An overrun happens whenever a byte arrives while the loop is busy (e.g. sending the blocking
+    // heartbeat). The lost byte only corrupts the current frame, which the parser drops and the host
+    // retries; leaving ORE set would stop all reception until reset.
+    if ((USART2_ISR & USART_ISR_RX_ERRORS) != 0) {
+        USART2_ICR = USART_ISR_RX_ERRORS;
     }
     size_t received = 0;
     while (received < max_length && (USART2_ISR & USART_ISR_RXNE) != 0) {

@@ -1,5 +1,6 @@
 #include "app.h"
 #include "app_program.h"
+#include "hwid.h"
 #include "trt_runtime.h"
 
 // Glue between main.c (launcher only) and the selected application.
@@ -7,6 +8,7 @@
 
 void app_init(void)
 {
+    trt_runtime_set_hwid(hwid_read());  // before the application touches any pin
     trt_runtime_set_active_program(program_name);
     trt_runtime_setup();
     program_init();

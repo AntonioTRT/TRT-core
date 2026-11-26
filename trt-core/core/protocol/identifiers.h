@@ -21,6 +21,8 @@ enum class CommandId : uint16_t {
     kUptime = 0x0008,         // DATA: 4 bytes, big-endian milliseconds since boot
     kRuntime = 0x0009,        // DATA: 1 byte RuntimeState
     kActiveProgram = 0x000A,  // DATA: ASCII application name; NACK unsupported if none is declared
+    kHwid = 0x000B,           // DATA: 2 bytes, big-endian hardware ID read from the daughter-board ID pins;
+                              // NACK unsupported if the runtime does not read one
 };
 
 enum class RuntimeState : uint8_t {
