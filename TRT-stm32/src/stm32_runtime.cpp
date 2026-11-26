@@ -65,7 +65,7 @@ namespace stm32 {
 Runtime::Runtime()
     : transport_(std::make_shared<UartTransport>(huart2)),
       dispatcher_(registry_),
-      context_({kBoardId, "STM32", "NUCLEO-L073RZ", "unspecified", "0.1.0", 0},
+      context_({kBoardId, "STM32", "NUCLEO-L073RZ", "A1", "0.1.0", 0},
                core::capabilities::CapabilityManager{},
                transport_,
                modules::ModuleManager{}),
