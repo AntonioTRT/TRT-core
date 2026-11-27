@@ -14,7 +14,9 @@
 
 namespace {
 
-const char* g_active_program = "";
+const char* g_active_mode = "";
+bool g_has_hwid = false;
+uint16_t g_hwid = 0;
 
 class Runtime {
    public:
@@ -27,7 +29,7 @@ class Runtime {
                     trt_profile::kBoardRevision,
                     trt_profile::kFirmwareVersion,
                     trt_profile::kBuildId,
-                    g_active_program},
+                    g_active_mode},
                    trt::core::capabilities::CapabilityManager{},
                    transport_,
                    trt::modules::ModuleManager{}),
@@ -36,12 +38,14 @@ class Runtime {
     void setup() {
         context_.capabilities().register_capability(trt::core::capabilities::Capability::kSystem);
         trt::core::services::SystemService{}.register_commands(registry_);
+        if (g_has_hwid) {
+            context_.set_hwid(g_hwid);
+            trt::core::services::SystemService{}.register_hwid_command(registry_);
+        }
         transport_->connect();
     }
 
     void poll() { frame_runtime_.poll(); }
-
-    void set_active_program(const char* name) { context_.set_active_program(name); }
 
    private:
     std::shared_ptr<trt::stm32::Stm32UartTransport> transport_;
@@ -51,22 +55,18 @@ class Runtime {
     trt::stm32::Stm32FrameRuntime frame_runtime_;
 };
 
-bool g_runtime_created = false;
-
 Runtime& runtime() {
     static Runtime instance;
-    g_runtime_created = true;
     return instance;
 }
 
 }  // namespace
 
-void trt_runtime_set_active_program(const char* name) {
-    g_active_program = name != nullptr ? name : "";
-    // Once the runtime exists its BoardInfo already holds a copy, so update that too.
-    if (g_runtime_created) {
-        runtime().set_active_program(g_active_program);
-    }
+void trt_runtime_set_active_mode(const char* name) { g_active_mode = name != nullptr ? name : ""; }
+
+void trt_runtime_set_hwid(uint16_t hwid) {
+    g_hwid = hwid;
+    g_has_hwid = true;
 }
 
 void trt_runtime_setup() { runtime().setup(); }

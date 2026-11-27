@@ -41,7 +41,7 @@ python -c "import certifi_win32; print(certifi_win32.__file__)"
 
 - PlatformIO Core 6 or newer.
 - Network access on the first build so PlatformIO can obtain the target platform, framework, toolchain, and declared Arduino libraries.
-- A PlatformIO board name (a tool setting, unrelated to the TRT Board ID) configured in `tools/upload.py`, for example `uno` or `megaatmega2560`.
+- A PlatformIO board ID configured in `tools/upload.py`, for example `uno` or `megaatmega2560`.
 - The selected board must support the generated Arduino framework project.
 - An accessible upload port configured by `COM_PORT`.
 

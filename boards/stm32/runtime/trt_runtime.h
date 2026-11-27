@@ -1,16 +1,21 @@
 #pragma once
 
-// Entry points wired into the STM32CubeIDE project's app_init()/app_loop()
-// (see TRT-stm32/am modulation/Sources/app_launcher.c). Declared with C linkage
-// so a plain-C app_*.c translation unit can call into this C++ runtime.
+#include <stdint.h>
+
+// Entry points wired into the STM32CubeIDE project's launcher_init()/launcher_loop()
+// (see TRT-stm32/am modulation/Sources/mode_launcher.c). Declared with C linkage
+// so plain-C mode_*.c translation units can call into this C++ runtime.
 #ifdef __cplusplus
 extern "C" {
 #endif
 
-// Name reported by the ACTIVE_PROGRAM query. Optional; may be called before or after
-// trt_runtime_setup() (app_launcher.c calls it after, once the application is selected).
-// The string must outlive the runtime.
-void trt_runtime_set_active_program(const char* name);
+// Name reported by the ACTIVE_MODE query. Optional; call before trt_runtime_setup()
+// (mode_launcher.c does this for every mode). The string must outlive the runtime.
+void trt_runtime_set_active_mode(const char* name);
+
+// Hardware ID (HWID) read from the daughter-board ID pins, reported by the HWID query (0x000B).
+// Optional; call before trt_runtime_setup(). Without it, HWID is reported as unsupported.
+void trt_runtime_set_hwid(uint16_t hwid);
 
 void trt_runtime_setup(void);
 void trt_runtime_poll(void);

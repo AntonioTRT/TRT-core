@@ -5,8 +5,6 @@
 #if TRT_HAS_STL
 #include <algorithm>
 #include <array>
-#include <iomanip>
-#include <sstream>
 #endif
 
 #include "core/board/board_context.h"
@@ -154,11 +152,18 @@ CommandResult get_capabilities(const trt::core::protocol::Frame&, trt::core::boa
 
 CommandResult get_build_id(const trt::core::protocol::Frame&, trt::core::board::BoardContext& context) {
 #if TRT_HAS_STL
-    std::ostringstream stream;
-    stream << std::setfill('0') << std::setw(6) << context.info().build_id;
-    const auto value = stream.str();
-    return {ErrorCode::kNone, static_cast<uint16_t>(trt::core::protocol::ResponseId::kData),
-            std::vector<uint8_t>(value.begin(), value.end())};
+    // Decimal, zero-padded to at least six digits. Formatted by hand: std::ostringstream would pull
+    // the iostream/locale library (~140 KB) into embedded images and overflow the STM32L073's flash.
+    std::vector<uint8_t> digits;
+    uint32_t value = context.info().build_id;
+    do {
+        digits.insert(digits.begin(), static_cast<uint8_t>('0' + (value % 10U)));
+        value /= 10U;
+    } while (value != 0U);
+    if (digits.size() < 6U) {
+        digits.insert(digits.begin(), 6U - digits.size(), static_cast<uint8_t>('0'));
+    }
+    return {ErrorCode::kNone, static_cast<uint16_t>(trt::core::protocol::ResponseId::kData), digits};
 #else
     CommandResult result;
     uint32_t value = context.info().build_id;
@@ -300,26 +305,44 @@ CommandResult get_runtime(const trt::core::protocol::Frame&, trt::core::board::B
     return result;
 }
 
-// ACTIVE_PROGRAM: name of the application on the board, as declared in BoardInfo.
-CommandResult get_active_program(const trt::core::protocol::Frame&, trt::core::board::BoardContext& context) {
+// ACTIVE_MODE: name of the mode installed on the board (mode_<ID>_<name>), as declared in BoardInfo.
+CommandResult get_active_mode(const trt::core::protocol::Frame&, trt::core::board::BoardContext& context) {
     CommandResult result;
 #if TRT_HAS_STL
-    const auto& program = context.info().active_program;
-    if (program.empty()) {
+    const auto& mode = context.info().active_mode;
+    if (mode.empty()) {
         result.error = ErrorCode::kUnsupportedCommand;
         return result;
     }
-    result.payload.assign(program.begin(), program.end());
+    result.payload.assign(mode.begin(), mode.end());
 #else
-    const char* program = context.info().active_program;
-    if (program[0] == '\0') {
+    const char* mode = context.info().active_mode;
+    if (mode[0] == '\0') {
         result.error = ErrorCode::kUnsupportedCommand;
         return result;
     }
-    while (program[result.payload_length] != '\0' && result.payload_length < sizeof(result.payload)) {
-        result.payload[result.payload_length] = static_cast<uint8_t>(program[result.payload_length]);
+    while (mode[result.payload_length] != '\0' && result.payload_length < sizeof(result.payload)) {
+        result.payload[result.payload_length] = static_cast<uint8_t>(mode[result.payload_length]);
         ++result.payload_length;
     }
+#endif
+    return result;
+}
+
+// HWID: hardware ID of the attached daughter board, 2 bytes big-endian.
+CommandResult get_hwid(const trt::core::protocol::Frame&, trt::core::board::BoardContext& context) {
+    CommandResult result;
+    if (!context.has_hwid()) {
+        result.error = ErrorCode::kUnsupportedCommand;
+        return result;
+    }
+    const uint16_t hwid = context.hwid();
+#if TRT_HAS_STL
+    result.payload = {static_cast<uint8_t>(hwid >> 8), static_cast<uint8_t>(hwid & 0xFFU)};
+#else
+    result.payload[0] = static_cast<uint8_t>(hwid >> 8);
+    result.payload[1] = static_cast<uint8_t>(hwid & 0xFFU);
+    result.payload_length = 2;
 #endif
     return result;
 }
@@ -340,7 +363,11 @@ void SystemService::register_commands(dispatcher::CommandRegistry& registry) con
     registry.register_handler(static_cast<uint16_t>(protocol::CommandId::kBuildId), get_build_id);
     registry.register_handler(static_cast<uint16_t>(protocol::CommandId::kUptime), get_uptime);
     registry.register_handler(static_cast<uint16_t>(protocol::CommandId::kRuntime), get_runtime);
-    registry.register_handler(static_cast<uint16_t>(protocol::CommandId::kActiveProgram), get_active_program);
+    registry.register_handler(static_cast<uint16_t>(protocol::CommandId::kActiveMode), get_active_mode);
+}
+
+void SystemService::register_hwid_command(dispatcher::CommandRegistry& registry) const {
+    registry.register_handler(static_cast<uint16_t>(protocol::CommandId::kHwid), get_hwid);
 }
 
 }  // namespace services

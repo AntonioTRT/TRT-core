@@ -2,27 +2,22 @@
 
 #include <stdint.h>
 
-// Daughter-board HWID: 4-bit family code (TRT_CHAINING_SPEC_v0.1 section 9).
-#define HWID_NONE  0x0u   // no module attached
-#define HWID_FAULT 0xFu   // fault or invalid (all lines high)
+// Hardware ID (HWID) of the attached daughter board, read from the Arduino-header ID pins:
+//
+//   bit 0 = D3 (PB3), bit 1 = D4 (PB5), bit 2 = D5 (PB4), bit 3 = D6 (PB10)
+//
+// A pin tied to VCC reads 1, a pin tied to GND or left open reads 0 (internal pull-down),
+// so a carrier board with no daughter board fitted reads HWID 0.
+// Example: D3=GND, D4=VCC, D5=GND, D6=GND -> 0b0010 -> HWID 0010 -> mode_0002_analog. Codes: TRT_CHAINING_SPEC_v0.1 D-09.
+//
+// Call once at boot, before the application configures any pins. The ID pins are left as inputs
+// with pull-down.
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
-// One raw sample of the four HWID lines, bits 3..0 = HWID_3..HWID_0.
-//
-// Implemented in hwid.c, which owns the GPIO setup (lazy, inputs only, no internal pull). The
-// port/pin of each bit comes from hwid_board.h (temporary NUCLEO-L073RZ prototype mapping,
-// documented there); hwid.c knows no pins. Returns 0x0..0xF.
-// A build with -DTRT_HWID_DEFAULT=0x.. skips the pins and returns that value (simulation).
-uint8_t hwid_read_raw(void);
-
-// Debounced HWID, as the chaining spec requires: accepted after 5 identical reads 10 ms apart.
-// If the lines are still changing after 1 s, returns HWID_FAULT. `service` (optional) is called
-// while waiting so the caller can keep polling TRT-Core; app_time_us() must be usable
-// (the TRT runtime must already have been polled once).
-uint8_t hwid_read(void (*service)(void));
+uint16_t hwid_read(void);
 
 #ifdef __cplusplus
 }

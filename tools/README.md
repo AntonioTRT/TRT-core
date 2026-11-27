@@ -6,6 +6,8 @@ Configure the constants at the top of `upload.py`, then run:
 python tools/upload.py
 ```
 
+Arduino and ESP32 sketches are not yet TRT modes (`mode_<ID>_<name>`, see `docs/modes.md`): they report their sketch name as ACTIVE_MODE, so the CLI shows `NO MODE`, and `trt board update` does not support them yet.
+
 The tool leaves each source sketch under `TRT-arduino/` untouched. It stages an isolated PlatformIO project in `.trt-build/<project>/`, generates `trt-board.json`, `src/trt_board_profile.h`, and a wrapper, then invokes PlatformIO upload.
 
 `BOARD` is passed directly to the generated `.trt-build/<project>/platformio_wrapper.py` launcher, which runs `platformio project init --board`. The launcher injects the operating system trust store with `truststore` before importing PlatformIO, allowing PlatformIO downloads to use corporate SSL-inspection certificates. PlatformIO resolves the platform, toolchain, and board definition, so the upload tool does not maintain a board allowlist. Invalid board IDs are reported by PlatformIO.

@@ -28,7 +28,7 @@ class Runtime {
                     trt_profile::kBoardRevision,
                     trt_profile::kFirmwareVersion,
                     trt_profile::kBuildId,
-                    trt_profile::kActiveProgram},
+                    trt_profile::kActiveMode},
                    trt::core::capabilities::CapabilityManager{},
                    transport_,
                    trt::modules::ModuleManager{}),

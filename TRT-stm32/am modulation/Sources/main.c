@@ -1,11 +1,12 @@
-#include "app.h"
+#include "mode_selector.h"
+#include "launcher.h"
 
 int main(void)
 {
-    app_init();
+    launcher_init();
 
     while (1)
     {
-        app_loop();
+        launcher_loop();
     }
 }
