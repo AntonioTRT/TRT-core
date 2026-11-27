@@ -10,7 +10,7 @@
 // so a carrier board with no daughter board fitted reads HWID 0.
 // Example: D3=GND, D4=VCC, D5=GND, D6=GND -> 0b0010 -> HWID 0010 -> mode_0002_analog. Codes: TRT_CHAINING_SPEC_v0.1 D-09.
 //
-// Call once at boot, before the application configures any pins. The ID pins are left as inputs
+// Call once at boot, before the mode configures any pins. The ID pins are left as inputs
 // with pull-down.
 
 #ifdef __cplusplus

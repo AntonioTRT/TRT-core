@@ -74,7 +74,7 @@ set (PROJECT_DEFINES
 
     )
 
-# Optional application override, e.g. -DACTIVE_MODE=MODE_0002_ANALOG
+# Optional mode override, e.g. -DACTIVE_MODE=MODE_0002_ANALOG
 # (used by `trt build stm32 <mode>`). When unset, Sources/mode_selector.h decides,
 # so the STM32CubeIDE workflow is unchanged.
 set (ACTIVE_MODE "" CACHE STRING "Mode override (MODE_<ID>_<NAME>)")

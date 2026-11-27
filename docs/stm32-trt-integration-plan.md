@@ -15,7 +15,7 @@ Arduino is the only hardware target integrated end-to-end today. `boards/arduino
 Two STM32-related things exist and are currently unconnected:
 
 - `boards/stm32/` — the architecturally-designated TRT-core integration boundary. Contains only a README and `.gitkeep`; no code.
-- `TRT-stm32/am modulation/` — a standalone STM32CubeIDE (CMake/Ninja) project for an STM32L073RZ. It has a generic `main.c` launcher (`app_init()`/`app_loop()`) selecting between placeholder "programs" via `mode_selector.h`, and its `CMakeLists.txt` auto-discovers `Sources/*.c`. It has no dependency on `trt-core`, implements no `ITransport`, and is not touched by `tools/upload.py`.
+- `TRT-stm32/am modulation/` — a standalone STM32CubeIDE (CMake/Ninja) project for an STM32L073RZ. It has a generic `main.c` launcher (`launcher_init()`/`launcher_loop()`) selecting between placeholder modes via `mode_selector.h`, and its `CMakeLists.txt` auto-discovers `Sources/*.c`. It has no dependency on `trt-core`, implements no `ITransport`, and is not touched by `tools/upload.py`.
 
 ## Why STM32 Should Integrate TRT-Core as a Library
 
@@ -36,7 +36,7 @@ STM32CubeIDE is the only validated build/flash/debug environment for this hardwa
 
 - An STM32 `ITransport` adapter (USB CDC or UART via HAL).
 - An STM32 frame-runtime/poll loop equivalent to `ArduinoFrameRuntime`.
-- `trt_runtime_setup()`/`trt_runtime_poll()`-style entry points wired into the CubeIDE project's `app_init()`/`app_loop()`.
+- `trt_runtime_setup()`/`trt_runtime_poll()`-style entry points wired into the CubeIDE project's `launcher_init()`/`launcher_loop()`.
 - A way for the CubeIDE project's CMake to consume `trt-core`'s shared sources (as a referenced path or library target) without editing CubeIDE project settings, startup files, or linker scripts.
 - Capability/module registration at startup for whatever peripherals the STM32 board exposes.
 
@@ -44,7 +44,7 @@ STM32CubeIDE is the only validated build/flash/debug environment for this hardwa
 
 1. Validate a minimal STM32 `ITransport` sending/receiving raw bytes, independent of the rest of TRT-core.
 2. Add `boards/stm32/runtime/` (mirroring `boards/arduino/runtime/`) with the transport, frame-runtime, and `trt_runtime_setup()/poll()`.
-3. Wire a new "program" slot in the existing CubeIDE project (`TRT-stm32/am modulation/`) whose `app_init()`/`app_loop()` call into `trt_runtime_setup()/poll()`, and reference `trt-core`'s existing sources from that project's `CMakeLists.txt`.
+3. Wire a new mode slot in the existing CubeIDE project (`TRT-stm32/am modulation/`) whose `launcher_init()`/`launcher_loop()` call into `trt_runtime_setup()/poll()`, and reference `trt-core`'s existing sources from that project's `CMakeLists.txt`.
 4. Bring commands up in order: PING → BOARD_VERSION/FW_VERSION → INFO/STATUS → CAPABILITIES → unknown-command NACK path.
 5. Validate cross-family parity against the Arduino and simulator implementations, per `docs/protocol.md`.
 6. Leave `tools/upload.py` and the Arduino/PlatformIO pipeline untouched; do not attempt to make it drive STM32CubeIDE builds.

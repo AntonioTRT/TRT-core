@@ -29,7 +29,12 @@ Address != Board ID, Board ID != HWID, HWID != Mode ID. The board is correct whe
 **HWID read == mode ID of the installed mode**.
 
 Naming debt: the code still calls the address `board_id` (protocol header field, `kBoardId`,
-CLI internals). Only user-facing text uses "address".
+CLI internals). Only user-facing text uses "address". In code font, the wire field is `BOARD_ID`
+(`protocol-v0.1-wire-format.md`); in prose it is the board address, never "Board ID".
+
+Not to be confused with the Board ID above: the PlatformIO "board ID" in `tools/upload.py` (`uno`,
+`esp32dev`) is a toolchain setting, and a module descriptor's `family` field (read at I2C 0x50 on
+self-describing modules, HWID `0001`) must equal the HWID.
 
 ## HWID hardware (NUCLEO-L073RZ carrier)
 

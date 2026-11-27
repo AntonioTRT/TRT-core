@@ -43,7 +43,7 @@ uint16_t hwid_read(void)
     }
     settle_delay();
 
-    // Require identical consecutive samples so a bouncing contact cannot select the wrong application.
+    // Require identical consecutive samples so a bouncing contact cannot select the wrong mode.
     uint16_t hwid = sample();
     for (uint32_t agreed = 1; agreed < HWID_SAMPLES;)
     {
