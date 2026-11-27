@@ -41,6 +41,8 @@ class Runtime {
 
     void poll() { frame_runtime_.poll(); }
 
+    void set_active_program(const char* name) { context_.set_active_program(name); }
+
    private:
     std::shared_ptr<trt::stm32::Stm32UartTransport> transport_;
     trt::core::dispatcher::CommandRegistry registry_;
@@ -49,14 +51,23 @@ class Runtime {
     trt::stm32::Stm32FrameRuntime frame_runtime_;
 };
 
+bool g_runtime_created = false;
+
 Runtime& runtime() {
     static Runtime instance;
+    g_runtime_created = true;
     return instance;
 }
 
 }  // namespace
 
-void trt_runtime_set_active_program(const char* name) { g_active_program = name != nullptr ? name : ""; }
+void trt_runtime_set_active_program(const char* name) {
+    g_active_program = name != nullptr ? name : "";
+    // Once the runtime exists its BoardInfo already holds a copy, so update that too.
+    if (g_runtime_created) {
+        runtime().set_active_program(g_active_program);
+    }
+}
 
 void trt_runtime_setup() { runtime().setup(); }
 

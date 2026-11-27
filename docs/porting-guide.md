@@ -35,7 +35,7 @@ You must construct and wire BoardContext with:
 
 Provide deterministic metadata:
 
-1. board_id
+1. board_id (the protocol `BOARD_ID` node address; not the Board ID of the platform, see identifiers.md)
 2. family
 3. name
 4. revision

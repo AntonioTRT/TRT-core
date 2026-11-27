@@ -19,7 +19,7 @@ TRT-core architecture remains unchanged; only ESP32 adapters and board-specific 
 
 | File | Role |
 |---|---|
-| `esp32_board_profile.h` | Static identity: board ID 301, type `ESP32`, name `Generic ESP32`, revision `1.0`, firmware `0.1.0`, 115200 baud |
+| `esp32_board_profile.h` | Static identity: protocol `BOARD_ID` 301, type `ESP32`, name `Generic ESP32`, revision `1.0`, firmware `0.1.0`, 115200 baud |
 | `esp32_serial_transport.*` | `ITransport` over the Arduino-core `HardwareSerial` (`Serial`, UART0) |
 | `esp32_frame_runtime.*` | Byte-to-frame assembly, `CommandDispatcher` dispatch and response encoding |
 | `trt_runtime.*` | Composes `BoardContext`, registers the `SYSTEM` capability and `SystemService`, exposes `trt_runtime_setup()` / `trt_runtime_poll()` |

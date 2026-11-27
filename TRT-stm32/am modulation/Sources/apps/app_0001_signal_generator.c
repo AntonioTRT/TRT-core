@@ -1,13 +1,10 @@
-#include "app_selector.h"
-
-#if ACTIVE_PROGRAM == PROGRAM_PULSE_TRAIN
-
 #include <stdint.h>
-#include "app_program.h"
+#include "app_registry.h"
 #include "app_time.h"
 
-// Pulse train on DAC channel 1 / PA4 (Arduino A2), same output as the signal
-// generator example: 3.3 V / 0 V, 1 ms high + 1 ms low (500 Hz, 50 % duty).
+// Signal generator: pulse train on DAC channel 1 / PA4 (Arduino A2), 3.3 V / 0 V,
+// 1 ms high + 1 ms low (500 Hz, 50 % duty). Not tied to a daughter board, so HWID selection
+// never picks it (TRT_HWID_NONE); select it with ACTIVE_APP_OVERRIDE=0001.
 
 #define RCC_IOPENR   (*(volatile uint32_t *)(0x4002102C))
 #define RCC_APB1ENR  (*(volatile uint32_t *)(0x40021038))
@@ -20,9 +17,7 @@
 static uint32_t last_edge_us;
 static uint8_t level_high;
 
-const char program_name[] = "program_pulse_train";
-
-void program_init(void)
+static void signal_generator_init(void)
 {
     RCC_IOPENR  |= (1U << 0);            // GPIOA clock
     RCC_APB1ENR |= (1U << 29);           // DAC clock
@@ -33,7 +28,7 @@ void program_init(void)
     last_edge_us = app_time_us();
 }
 
-void program_loop(void)
+static void signal_generator_loop(void)
 {
     const uint32_t now = app_time_us();
     if ((uint32_t)(now - last_edge_us) >= PULSE_HALF_PERIOD_US)
@@ -44,4 +39,10 @@ void program_loop(void)
     }
 }
 
-#endif /* PROGRAM_PULSE_TRAIN */
+const trt_app_t app_0001 = {
+    .id = 0x0001,
+    .name = "app_0001_signal_generator",
+    .hwid_family = TRT_HWID_NONE,
+    .init = signal_generator_init,
+    .loop = signal_generator_loop,
+};

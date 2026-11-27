@@ -13,7 +13,7 @@ TRT-Core is running on the STM32 board on COM20 and TRT-CLI communicates with it
 |---|---|
 | Port | COM20 (ST-LINK virtual COM port, 115200 8N1) |
 | Board type | NUCLEO-L073RZ |
-| Board ID reported | 2 (`kBoardId = 0x0002`) |
+| Protocol `BOARD_ID` reported | 2 (`kBoardId = 0x0002`) |
 | BOARD_VERSION | unspecified |
 | FW_VERSION | 0.1.0 |
 | BUILD_ID | 000000 |
@@ -27,7 +27,7 @@ TRT-Core is running on the STM32 board on COM20 and TRT-CLI communicates with it
 | Discovery | `trt discover` | 1 board found: `2  NUCLEO-L073RZ  fw=0.1.0  build=000000  via=usb:COM20` |
 | Discovery | `trt boards` | Same board listed, ID 2, `usb:COM20` |
 | GET_VERSION | `trt stm32 test --port COM20` | `FW_VERSION 0.1.0` |
-| GET_ID | `trt board info 2` | Board ID 2; `INFO` returns `NUCLEO-L073RZ` |
+| GET_ID | `trt board info 2` | `BOARD_ID` 2; `INFO` returns `NUCLEO-L073RZ` |
 | GET_CAPABILITIES | `trt board capabilities 2` | system, gpio, dac, led = yes; the others = no |
 | GET_BUILD_ID | `trt board info 2` | `BUILD_ID 000000` |
 | INFO | `trt stm32 test` / `trt board info 2` | `board_type=NUCLEO-L073RZ, revision=unspecified, firmware=0.1.0, protocol=1, serial=NUCLEO-L073RZ` |

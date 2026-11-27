@@ -32,7 +32,7 @@ proyecto.
 - LD2 conmuta cada 500 ms como heartbeat del bucle principal. B1 en PC13 está
   configurado como entrada con pull-up y se interpreta activo en nivel bajo;
   mantenerlo pulsado hace parpadear LD2 inmediatamente cada 100 ms.
-- Board ID: `0x0002`; nombre: `NUCLEO-L073RZ`; versión del firmware: `0.1.0`.
+- `BOARD_ID` (protocolo): `0x0002`; nombre: `NUCLEO-L073RZ`; versión del firmware: `0.1.0`.
   La revisión se declara como `unspecified` y el número de serie como un
   marcador determinista, no como una lectura del UID del MCU.
 - Capacidades declaradas: SYSTEM, GPIO, LED y DAC. GPIO expone LD2 como pin 5

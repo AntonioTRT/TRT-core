@@ -53,6 +53,7 @@ const capabilities::CapabilityManager& BoardContext::capabilities() const { retu
 void BoardContext::set_uptime_clock(UptimeClock clock) { uptime_clock_ = clock; }
 bool BoardContext::has_uptime() const { return uptime_clock_ != nullptr; }
 uint32_t BoardContext::uptime_ms() const { return uptime_clock_ != nullptr ? uptime_clock_() : 0U; }
+void BoardContext::set_active_program(const char* name) { info_.active_program = name != nullptr ? name : ""; }
 
 }  // namespace board
 }  // namespace core

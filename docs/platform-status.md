@@ -1,6 +1,6 @@
 # Platform status and cross-platform architecture
 
-State of the repository today. For the wire format see `protocol-v0.1-wire-format.md`, for commands `commands-v0.1.md`, for heartbeat `event-system.md`, for STM32 applications `stm32-applications.md`.
+State of the repository today. Terminology: Board ID (hardware platform), HWID (daughter-board module family) and Application ID (firmware application) are different things, and the protocol `BOARD_ID` field is a node address; see `identifiers.md`. For the wire format see `protocol-v0.1-wire-format.md`, for commands `commands-v0.1.md`, for heartbeat `event-system.md`, for STM32 applications `stm32-applications.md`.
 
 ## Architecture overview
 
@@ -30,13 +30,13 @@ TRT-CLI (host)  <-- serial, TRT V0.1 frames -->  board runtime  -->  shared TRT-
 | RUNTIME | 0x0009 | DATA, 1 byte, 0x01 RUNNING |
 | ACTIVE_PROGRAM | 0x000A | DATA, ASCII application name (NACK unsupported if none declared) |
 
-Where the values come from: UPTIME uses the millisecond clock the runtime already gives `HeartbeatService` (set on `BoardContext`); ACTIVE_PROGRAM is `BoardInfo::active_program` (Arduino: the upload project name; ESP32: `esp32_discovery`; STM32 CubeIDE: the `program_name` of the selected application; PlatformIO STM32 and the simulator: none, so unsupported). Build date/time are not available in TRT-Core and are not reported.
+Where the values come from: UPTIME uses the millisecond clock the runtime already gives `HeartbeatService` (set on `BoardContext`); ACTIVE_PROGRAM is `BoardInfo::active_program` (Arduino: the upload project name; ESP32: `esp32_discovery`; STM32 CubeIDE: the name of the application the HWID (or the development override) selected, with `:<reason>` appended when selection fell back to idle because of an error; PlatformIO STM32 and the simulator: none, so unsupported). Build date/time are not available in TRT-Core and are not reported.
 
 Exception: the PlatformIO STM32 runtime replaces STATUS with a version that reports WARNING when its queue overflowed or bytes were dropped. The simulator keeps its own PING (`DATA PONG`), INFO and STATUS, which its tests pin; it is not a hardware platform.
 
 ## Platform support
 
-| Platform | Runtime | Board ID | Build workflow | Flash workflow | Heartbeat | Hardware validation |
+| Platform | Runtime | Protocol `BOARD_ID` | Build workflow | Flash workflow | Heartbeat | Hardware validation |
 |---|---|---|---|---|---|---|
 | Arduino Uno (AVR) | `boards/arduino/runtime` | set in `tools/upload.py` (101) | `tools/upload.py` (PlatformIO) | same step (upload) | Yes (`millis()`) | Uno flashed and answering through TRT-CLI (earlier milestone, before PING/INFO/STATUS moved into `SystemService`) |
 | ESP32 | `boards/esp32/runtime` | 301 (profile header) | `tools/upload.py`, `BOARD = "esp32*"` | same step | Yes (`millis()`) | None recorded in these repositories |
@@ -52,15 +52,15 @@ Discovery (all hardware runtimes, from source): PING, FW_VERSION, BOARD_VERSION,
 - **Arduino / ESP32**: `python tools/upload.py` stages an isolated PlatformIO project under `.trt-build/<project>/` from the shared sources and uploads it; a `build_registry.csv` row is added after a successful build and upload. See `tools/README.md`.
 - **STM32 applications** (CubeIDE project):
   - `trt list-programs stm32` lists the applications.
-  - `trt build stm32 <program>` builds one with TRT-Core included and stores `artifacts/<program>/<program>.elf` plus `artifacts/latest.json`; it never flashes.
-  - `trt flash stm32 [program]` flashes the latest (or the named) stored artifact with `STM32_Programmer_CLI`; it never builds.
-  - STM32CubeIDE builds the same project unchanged; the application is chosen by `ACTIVE_PROGRAM` in `Sources/app_selector.h`.
+  - `trt build stm32 [application]` builds with TRT-Core included and stores `artifacts/<name>/<name>.elf` plus `artifacts/latest.json`; it never flashes. With no application it builds the common image (`firmware`), where the daughter-board HWID selects the application.
+  - `trt flash stm32 [firmware|application]` flashes the latest (or the named) stored artifact with `STM32_Programmer_CLI`; it never builds.
+  - STM32CubeIDE builds the same project unchanged; the application follows the HWID unless `ACTIVE_APP_OVERRIDE` is set in `Sources/app_config.h`.
 - **STM32 PlatformIO project**: `trt flash stm32 --platformio` builds and uploads `TRT-stm32`.
 - Requirements: `cmake`, `arm-none-eabi-gcc` and `STM32_Programmer_CLI` on `PATH` for the CubeIDE path; PlatformIO plus a reachable platform download (corporate networks need `truststore`) for the PlatformIO paths.
 
 ## STM32 application workflow
 
-One CubeIDE project (`TRT-stm32/am modulation`), one TRT-Core. `main.c` is a launcher; `app_launcher.c` starts and polls TRT-Core for every application; each application is `Sources/programs/program_<name>.c` implementing `program_init()` / `program_loop()`. Applications today: `program_blink`, `program_pulse_train`, `program_idle`. Details and the procedure to add one: `stm32-applications.md`.
+One CubeIDE project (`TRT-stm32/am modulation`), one TRT-Core. `main.c` is a launcher; `app_launcher.c` starts and polls TRT-Core, reads the daughter-board HWID, selects an application from the registry and runs it. Each application is `Sources/apps/app_<id>_<name>.c` (one `trt_app_t` descriptor); CMake generates the registry. Applications today: `app_0000_idle` (HWID 0x0 / fallback), `app_0001_signal_generator`, `app_0900_blink`, and placeholder families `app_0002`..`app_0007` bound to HWID 0x2..0x7. There is no HWID hardware read yet (weak `hwid_read_raw()` default). Details and the procedure to add one: `stm32-applications.md`.
 
 ## Host side (TRT-CLI)
 

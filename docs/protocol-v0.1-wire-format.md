@@ -91,6 +91,7 @@ Rationale:
 - Size: 2 bytes
 - Type: uint16
 - Range: 0x0001 to 0xFFFF
+- Meaning: the protocol node address. It is not the Board ID of the hardware platform (mechanism TBD), not a HWID and not an Application ID; see [identifiers.md](identifiers.md).
 
 Rationale:
 

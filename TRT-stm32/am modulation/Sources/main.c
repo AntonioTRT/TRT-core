@@ -1,4 +1,3 @@
-#include "app_selector.h"
 #include "app.h"
 
 int main(void)

@@ -1,98 +1,191 @@
-# STM32 multi-application workspace
+# STM32 application registry and HWID selection
 
-One STM32CubeIDE project, one TRT-Core codebase, any number of applications.
+One STM32CubeIDE project, one TRT-Core codebase, **one firmware image**. Every application is
+compiled in; at startup the daughter-board HWID picks which one runs.
 
-## Architecture
+Board profile selection (NUCLEO-L073RZ today, TRT carrier G474 later) stays a build-time
+decision and is independent of this mechanism. Application code still contains the L073 register
+accesses it had before; moving them behind a board layer is a separate step.
+
+## Identifiers
+
+Three different identifiers are involved; see [identifiers.md](identifiers.md).
+
+| | Identifies | Used here |
+|---|---|---|
+| **Board ID** | The hardware platform (NUCLEO-L073RZ, TRT Carrier RevA/B). Mechanism TBD | Not implemented. The board profile is a build-time choice |
+| **HWID** | Module family of the daughter board (4 bits) | Read at startup, selects the application |
+| **Application ID** | A firmware application (`app_0003_...`) | The registry key |
+
+HWID is not Application ID, Board ID is not HWID, Board ID is not Application ID. The protocol
+`BOARD_ID` field (201 for this firmware) is a node address, not the Board ID.
+
+## Startup flow
 
 ```
-TRT-core/
-  trt-core/                       single TRT-Core implementation (never copied)
-  boards/stm32/runtime/           STM32 adapter: trt_runtime_setup()/trt_runtime_poll()
-  TRT-stm32/am modulation/        the single STM32CubeIDE project (CMake)
-    CMakeLists.txt                compiles Sources/**/*.c + trt-core + boards/stm32/runtime
-    Sources/
-      main.c                      launcher only: app_init(); loop { app_loop(); }
-      app_launcher.c              app_init/app_loop: starts and polls TRT-Core, calls the application
-      app_selector.h              application IDs and ACTIVE_PROGRAM
-      app_program.h               contract: program_name, program_init() / program_loop()
-      app_time.h/.c               read-only microsecond time from the SysTick TRT starts
-      programs/program_<name>.c   one file per application
+main()  ->  app_init():  TRT-Core up (setup + first poll, starts the clock)
+                         read daughter HWID (debounced)
+                         app_select(hwid, override)   -> application
+                         report its name (ACTIVE_PROGRAM)
+                         application->init()
+        ->  app_loop():  TRT-Core poll, then application->loop(), forever
 ```
 
-Call flow: `main.c` -> `app_init()` = `trt_runtime_setup()` then `program_init()`;
-`app_loop()` = `trt_runtime_poll()` then `program_loop()`. TRT-Core is therefore
-present in every application automatically, and the application never calls it.
+`main.c` only calls `app_init()` and `app_loop()`. TRT-Core is started and polled by
+`app_launcher.c`; an application never calls it.
 
-## Selecting the application
+## Layout (`TRT-stm32/am modulation/`)
 
-`Sources/app_selector.h` defines an ID per application and
-`ACTIVE_PROGRAM` (default `PROGRAM_BLINK`). Two ways to select:
+```
+Sources/
+  main.c               app_init(); loop { app_loop(); }
+  app_launcher.c       startup flow above
+  app_registry.h/.c    trt_app_t, app_find_by_id(), app_find_by_hwid()
+  app_select.h/.c      selection policy (pure logic, host-testable)
+  app_config.h         ACTIVE_APP_OVERRIDE
+  hwid.h/.c            hwid_read_raw() (GPIO read), hwid_read() (debounce)
+  hwid_board.h         HWID pin mapping (the only board-specific part)
+  app_time.h/.c        microsecond time for applications
+  apps/app_<id>_<name>.c   one file per application
+tests/app_select_test.c    host-side test of the policy
+```
 
-- CubeIDE: edit the `ACTIVE_PROGRAM` line (unchanged workflow; no `main.c` edit).
-- Command line: `-DACTIVE_PROGRAM=PROGRAM_<NAME>` (CMake variable `ACTIVE_PROGRAM`,
-  used by `trt flash stm32 program_<name>`). It overrides the header.
-
-Each `program_<name>.c` is wrapped in `#if ACTIVE_PROGRAM == PROGRAM_<NAME>`, so
-exactly one application is compiled; the rest compile to nothing.
+`app_registry_gen.c` is generated into the build directory by `CMakeLists.txt`.
 
 ## Applications
 
-| Name | ID | Behaviour |
+`<id>` is 4 **hexadecimal** digits, never reused. An application ID is not a HWID: the HWID is the
+4-bit family code of the daughter board (`TRT_CHAINING_SPEC_v0.1.md` section 9). The link between
+them is each application's `hwid_family` field only.
+
+| ID | File | HWID family | Behaviour |
+|---|---|---|---|
+| 0x0000 | `app_0000_idle` | none | TRT-Core only. The fallback (mandatory). |
+| 0x0001 | `app_0001_signal_generator` | none | 500 Hz, 50 % pulse train on DAC1 / PA4 |
+| 0x0002 | `app_0002_analog_family` | 0x2 | placeholder |
+| 0x0003 | `app_0003_keypad_family` | 0x3 | placeholder |
+| 0x0004 | `app_0004_encoder_family` | 0x4 | placeholder |
+| 0x0005 | `app_0005_oled_family` | 0x5 | placeholder |
+| 0x0006 | `app_0006_tft_family` | 0x6 | placeholder |
+| 0x0007 | `app_0007_led_family` | 0x7 | placeholder |
+| 0x0900 | `app_0900_blink` | 0xC (temporary) | Toggles LD2 (PA5) every 500 ms. Bring-up; HWID 0xC (experimental) is bound to it only to validate HWID detection and selection. Revert to none afterwards. |
+
+ID ranges: `0x0000` idle, `0x0001..0x00FF` production, `0x0900..0x09FF` bring-up/test.
+The family applications 0x0002..0x0007 are registered and selected by HWID but are empty
+placeholders; their behaviour is not implemented. HWID 0x1 (self-describing) and 0xE (factory
+fixture) have no application and fall back to idle.
+
+## Selection rules
+
+| Condition | Application | Error |
 |---|---|---|
-| `program_blink` | `PROGRAM_BLINK` | Toggles LD2 (PA5) every 500 ms |
-| `program_pulse_train` | `PROGRAM_PULSE_TRAIN` | 500 Hz, 50 % pulse train on DAC1 / PA4 (3.3 V / 0 V), the signal generator output |
-| `program_idle` | `PROGRAM_IDLE` | TRT-Core only (the former `program4`) |
+| `ACTIVE_APP_OVERRIDE` set | that application (HWID is not even read) | no |
+| override ID not registered | `app_0000_idle` | yes |
+| HWID `0x0` (nothing attached) | `app_0000_idle` | no |
+| HWID `0xF` (fault / invalid) | `app_0000_idle` | yes |
+| HWID `0x1..0xE`, one application has that `hwid_family` | that application | no |
+| HWID `0x1..0xE`, none (unknown HWID: `0x1`, `0x8..0xB`, `0xD`, `0xE`; `0xC` is temporarily bound to `app_0900_blink`) | `app_0000_idle` | no |
+| HWID `0x1..0xE`, more than one | `app_0000_idle` | yes |
+
+HWID `0x1` (self-describing module) needs the descriptor read, which is not implemented, so it
+falls back like any other unserved code.
+
+**Where the error shows.** There is no board indicator yet and STATUS has no error field, so the
+ACTIVE_PROGRAM name carries it: `trt board active-program` prints e.g. `app_0000_idle:hwid_fault`,
+`app_0000_idle:ambiguous_hwid_4`, `app_0000_idle:unknown_override`.
+`app_selection()` returns the same information to a debugger. Replace this once the board profile
+can drive an LED or STATUS can carry it.
+
+## Reading the HWID
+
+`hwid_read_raw()` (in `hwid.c`) samples the four HWID lines: lazy GPIO init, inputs only, no
+internal pull (the 10 kOhm pull-downs are external). The pin mapping is isolated in
+`Sources/hwid_board.h` (`HWID_BITn_PORT` / `HWID_BITn_PIN`); only that file changes for another
+board. Current temporary NUCLEO-L073RZ prototype mapping: HWID[0..3] = D3, D4, D5, D6 = PB3, PB5, PB4, PB10
+(taken from the Zephyr board definition; confirm against UM1724). It will move to the TRT carrier
+later. A build with `-DTRT_HWID_DEFAULT=0x..` skips the pins and returns that value (simulation).
+
+`hwid_read()` follows the chaining spec: a code is accepted after 5 identical reads 10 ms apart
+(about 40 ms at boot). Lines still changing after 1 s count as `0xF`. TRT-Core is polled while it
+waits.
+
+To simulate a daughter board on a NUCLEO: `-DTRT_HWID_DEFAULT=0x2` (CLI: `trt build stm32 --hwid 0x2`).
 
 ## Adding an application
 
-1. Create `Sources/programs/program_<name>.c` defining `program_name` (the file name without
-   extension; reported to the host by the ACTIVE_PROGRAM query), `program_init()` and
-   `program_loop()` (see `app_program.h`), wrapped in `#if ACTIVE_PROGRAM == PROGRAM_<NAME>`.
-2. Register: add `#define PROGRAM_<NAME> <next number>` to `Sources/app_selector.h`.
-3. Select: set `ACTIVE_PROGRAM`, or run `trt flash stm32 program_<name>`.
+1. Create `Sources/apps/app_<id>_<name>.c`, lowercase hex ID. Make everything `static` except one
+   descriptor, which must be named `app_<id>`:
 
-`main.c`, `CMakeLists.txt` and the TRT CLI need no edits: CMake globs
-`Sources/**/*.c` and the CLI lists `Sources/programs/program_*.c`.
+   ```c
+   #include "app_registry.h"
 
-Rules: `program_loop()` must not block for more than a few ms; do not touch
-SysTick, SYSCLK, USART2 or PA2/PA3 (TRT-Core owns them); the TRT clock is only
-valid if the runtime is polled at least once per second.
+   static void init(void) { /* ... */ }
+   static void loop(void) { /* return quickly */ }
 
-## Discovering applications
+   const trt_app_t app_0002 = {
+       .id = 0x0002,
+       .name = "app_0002_potentiometer_reader",   /* the file name */
+       .hwid_family = 0x2,                         /* or TRT_HWID_NONE */
+       .init = init, .loop = loop,
+   };
+   ```
 
-`trt list-programs stm32` lists every application, one per line, by scanning
-`Sources/programs/program_*.c`. Adding a file there is enough for it to appear;
-no registry for the CLI to update. It is read-only.
+2. Nothing else. `main.c`, `CMakeLists.txt` and the CLI need no edit. At configure time CMake
+   checks that the file name, `.id` and `.name` agree, that IDs are unique, that `app_0000` exists
+   and that the file name is well formed, and fails with a message if not. It does **not** check
+   that two applications claim the same `hwid_family`; that is reported at run time as
+   `ambiguous`.
 
-## Build and flash are separate
+Rules: `loop` must not block for more than a few ms; do not touch SysTick, SYSCLK, USART2 or
+PA2/PA3 (TRT-Core owns them). All applications' static data is linked into the one image, so
+RAM use is the sum of all of them.
 
-`trt build stm32 <program>`:
+## Development override
 
-1. Finds the CubeIDE project and checks the name against `Sources/programs/program_*.c`.
-2. Configures `build/<program>/` with `cubeide-gcc.cmake`, `-DACTIVE_PROGRAM=PROGRAM_<NAME>`.
-3. Builds (TRT-Core and the STM32 runtime are compiled from their single repo location).
-4. Stores `artifacts/<program>/<program>.elf` and updates `artifacts/latest.json`. No flashing.
+Run one application and skip HWID selection:
 
-`trt flash stm32 [program]` flashes a stored artifact (the latest, or the named one) with
-`STM32_Programmer_CLI -c port=SWD -w <elf> -v -rst` and never builds.
-`trt flash stm32 --platformio` is the unchanged legacy PlatformIO upload.
-`build/` and `artifacts/` are git-ignored; CubeIDE keeps using `Debug/`.
+- Build: `-DACTIVE_APP_OVERRIDE=0003` (4 hex digits), or `trt build stm32 0003`.
+- CubeIDE: uncomment `#define ACTIVE_APP_OVERRIDE 0x0003` in `app_config.h` (hex literal).
+
+CMake rejects an ID with no matching file. Leave it unset for normal operation.
+
+## Build and flash
+
+`trt list-programs stm32` lists `Sources/apps/app_*.c`.
+
+`trt build stm32 [application]` (never flashes):
+
+- no application: the common image, `artifacts/firmware/firmware.elf`, HWID-selected;
+- an application name or ID: a development image that always runs it,
+  `artifacts/<app_name>/<app_name>.elf`.
+
+It always passes `ACTIVE_APP_OVERRIDE` and `TRT_HWID_DEFAULT` (empty = unset), so values cached by an
+earlier build cannot leak in. `trt flash stm32 [firmware|application]` flashes a stored artifact
+with `STM32_Programmer_CLI` and never builds. `trt flash stm32 --platformio` is the unchanged legacy
+PlatformIO upload. `build/` and `artifacts/` are git-ignored; CubeIDE keeps using `Debug/`.
 
 ## Validation
 
-0. `trt list-programs stm32` shows `program_blink`, `program_idle`, `program_pulse_train`.
-1. `trt build stm32 program_blink`, then `trt flash stm32`: LD2 blinks at 1 Hz; `trt discover` finds the board.
-2. `trt build stm32 program_pulse_train`, then `trt flash stm32`: PA4 shows a 500 Hz square wave; LD2 stays off;
-   `trt discover` and `trt listen` (heartbeat, board 201) still work.
-3. `trt flash stm32 program_blink` (no rebuild) to confirm switching back. Repeat from STM32CubeIDE by editing `ACTIVE_PROGRAM`.
+Not yet done: this machine has no C compiler, CMake or ARM toolchain, so none of the firmware,
+the CMake generation or `app_select_test.c` has been built or run. On a machine with them:
+
+0. Host test: `cc -std=c11 -Wall -Werror -I../Sources app_select_test.c ../Sources/app_registry.c ../Sources/app_select.c -o t && ./t` from `tests/`.
+1. `trt list-programs stm32` shows the ten applications.
+2. `trt build stm32`, `trt flash stm32`, `trt board active-program`: `app_0000_idle`
+   (HWID default 0x0). `trt discover` and `trt listen` still work.
+3. `trt build stm32 --hwid 0xF`: `app_0000_idle:hwid_fault`. `--hwid 0x2`: `app_0002_analog_family`; `--hwid 0x1`: `app_0000_idle` (no error).
+4. `trt build stm32 0900`: LD2 blinks, name `app_0900_blink`. `trt build stm32 0001`: 500 Hz on PA4.
+5. Add a throw-away `app_0002_*.c` with `.hwid_family = 0x2`, rebuild with `--hwid 0x2`: it runs
+   with no other file edited.
+6. Negative: duplicate ID, wrong `.id`, wrong `.name`, or a bad override ID must stop CMake with a message.
 
 ## Limitations
 
-- Not built or run yet: this machine has no ARM toolchain or CMake. Validate per above.
+- Selection happens once at startup; there is no hot-plug, no `stop()` hook and no descriptor
+  (HWID `0x1`) handling yet. Later work, not implied by the current design.
+- Several modules at once (several carrier ports) are not supported: one application runs.
 - The TRT USART2 transport sends blocking, so the 1 s heartbeat (~14 bytes) stretches one
-  pulse by ~1.2 ms in `program_pulse_train`.
-- Applications are selected at build time, one per firmware image.
-- The CubeIDE project files that commit `b8ef28f` deleted from git (`main.c`, startup, linker
-  script, `.cproject`, ...) were restored from history because they were missing from the working tree.
-- Board ID/identity come from `boards/stm32/runtime/stm32_board_profile.h` (ID 201,
+  pulse by ~1.2 ms in `app_0001_signal_generator`.
+- The protocol `BOARD_ID`/identity come from `boards/stm32/runtime/stm32_board_profile.h` (ID 201,
   `am-modulation`), not the PlatformIO project's ID 2.
+- The error indication is only the ACTIVE_PROGRAM suffix (see above).

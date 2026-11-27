@@ -43,6 +43,10 @@ class BoardContext {
     void set_uptime_clock(UptimeClock clock);
     bool has_uptime() const;
     uint32_t uptime_ms() const;
+
+    // For runtimes that pick the application after the context exists (STM32: HWID-based
+    // selection). Without STL the pointer is kept, so it must outlive the context.
+    void set_active_program(const char* name);
     capabilities::CapabilityManager& capabilities();
     const capabilities::CapabilityManager& capabilities() const;
 #if TRT_HAS_STL
