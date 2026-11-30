@@ -1,6 +1,7 @@
 #include "mode_selector.h"
 
 #if ACTIVE_MODE == MODE_0002_ANALOG
+// @mode-description: Analog family mode: drives a 500 Hz, 3.3 V pulse train on DAC channel 1 (PA4, Arduino A2) for the analog daughter board.
 
 #include <stdint.h>
 #include "mode.h"

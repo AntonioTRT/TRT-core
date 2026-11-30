@@ -1,6 +1,7 @@
 #include "mode_selector.h"
 
 #if ACTIVE_MODE == MODE_0012_BLINK
+// @mode-description: Blink / test mode: toggles the on-board LED LD2 (PA5) every 500 ms. Experimental, never in production.
 
 #include <stdint.h>
 #include "mode.h"

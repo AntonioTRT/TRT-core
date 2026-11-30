@@ -1,6 +1,7 @@
 #include "mode_selector.h"
 
 #if ACTIVE_MODE == MODE_0000_BASE
+// @mode-description: Base Mode: TRT-Core alone (discovery, information, HWID, update, heartbeat) with no daughter board fitted. The recovery / maintenance runtime.
 
 #include "mode.h"
 

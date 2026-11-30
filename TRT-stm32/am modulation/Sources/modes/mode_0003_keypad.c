@@ -1,6 +1,7 @@
 #include "mode_selector.h"
 
 #if ACTIVE_MODE == MODE_0003_KEYPAD
+// @mode-description: Keypad (switch matrix) family mode. Placeholder: Base Mode only until the keypad mode is written.
 
 #include "mode.h"
 

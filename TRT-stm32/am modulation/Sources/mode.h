@@ -7,6 +7,8 @@
 //  - mode_loop() must return quickly (no blocking longer than a few ms);
 //    the TRT runtime is polled between calls.
 //  - Define mode_name, mode_init() and mode_loop().
+//  - Add one line `// @mode-description: <what the mode does>` near the top of the file:
+//    `trt list-modes stm32 <HWID>` shows it (the CLI keeps no description table).
 //  - Do not reconfigure SysTick, HSI16 as SYSCLK, USART2 or PA2/PA3: TRT-Core owns them.
 //  - Do not reconfigure the HWID pins PB3, PB4, PB5, PB10 (see hwid.h).
 #ifdef __cplusplus

@@ -1,6 +1,7 @@
 #include "mode_selector.h"
 
 #if ACTIVE_MODE == MODE_0004_ENCODER
+// @mode-description: Encoder family mode. Placeholder: Base Mode only until the encoder mode is written.
 
 #include "mode.h"
 

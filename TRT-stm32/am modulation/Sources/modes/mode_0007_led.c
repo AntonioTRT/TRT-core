@@ -1,6 +1,7 @@
 #include "mode_selector.h"
 
 #if ACTIVE_MODE == MODE_0007_LED
+// @mode-description: Addressable LED family mode (rings, strips). Placeholder: Base Mode only until the LED mode is written.
 
 #include "mode.h"
 
