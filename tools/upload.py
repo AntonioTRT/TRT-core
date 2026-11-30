@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import argparse
 import csv
+import importlib.util
 import json
 import re
 import shutil
@@ -118,6 +120,8 @@ def write_metadata(build_id: int) -> None:
         "board_revision": BOARD_REVISION,
         "firmware_version": FW_VERSION,
         "capabilities": CAPABILITIES,
+        "platformio_board": BOARD,
+        "active_mode": PROJECT,
     }
 
     (BUILD_ROOT / "trt-board.json").write_text(
@@ -140,6 +144,8 @@ constexpr uint8_t kFirmwareVersionPatch = {FW_VERSION.split('.')[2]};
 
 constexpr unsigned long kSerialBaud =
     {SERIAL_BAUD}UL;
+
+constexpr uint8_t kHwidPins[] = {{3, 4, 5, 6}};
 
 constexpr char kBoardName[] =
     "{BOARD_NAME}";
@@ -170,9 +176,13 @@ constexpr char kActiveMode[] =
 # ============================================================
 
 def write_platformio_wrapper() -> None:
-    wrapper = """import truststore
-
-truststore.inject_into_ssl()
+    wrapper = """try:
+    import truststore
+except ModuleNotFoundError as error:
+    if error.name != "truststore":
+        raise
+else:
+    truststore.inject_into_ssl()
 
 from platformio.__main__ import main
 
@@ -321,23 +331,21 @@ extern "C" void loop()
         encoding="utf-8",
     )
 
+    project_options = [
+        "framework=arduino",
+        f"build_flags=-std=gnu++17 -DTRT_HAS_STL={TRT_HAS_STL} -DTRT_HAS_DYNAMIC_MEMORY={TRT_HAS_DYNAMIC_MEMORY} -DTRT_HAS_MODULES={TRT_HAS_MODULES} -DTRT_MAX_FRAME_SIZE={TRT_MAX_FRAME_SIZE}",
+        "build_unflags=-flto",
+        f"lib_extra_dirs={ROOT / 'TRT-arduino' / 'libraries'}",
+    ]
+    if COM_PORT:
+        project_options.extend((f"upload_port={COM_PORT}", f"monitor_port={COM_PORT}"))
+
     run_platformio(
         "project",
         "init",
         "--board",
         BOARD,
-        "--project-option",
-        "framework=arduino",
-        "--project-option",
-        f"upload_port={COM_PORT}",
-        "--project-option",
-        f"monitor_port={COM_PORT}",
-        "--project-option",
-        f"build_flags=-std=gnu++17 -DTRT_HAS_STL={TRT_HAS_STL} -DTRT_HAS_DYNAMIC_MEMORY={TRT_HAS_DYNAMIC_MEMORY} -DTRT_HAS_MODULES={TRT_HAS_MODULES} -DTRT_MAX_FRAME_SIZE={TRT_MAX_FRAME_SIZE}",
-        "--project-option",
-        "build_unflags=-flto",
-        "--project-option",
-        f"lib_extra_dirs={ROOT / 'TRT-arduino' / 'libraries'}",
+        *[argument for option in project_options for argument in ("--project-option", option)],
     )
 
 
@@ -403,22 +411,84 @@ def record_success(
 # MAIN
 # ============================================================
 
+def configure_arguments() -> tuple[bool, bool]:
+    global BOARD, BOARD_FAMILY, BOARD_NAME, BOARD_TYPE, BUILD_ROOT, COM_PORT, PLATFORMIO_WRAPPER, PROJECT, SKETCH
+    global TRT_HAS_DYNAMIC_MEMORY, TRT_HAS_MODULES, TRT_HAS_STL, TRT_MAX_FRAME_SIZE
+
+    parser = argparse.ArgumentParser(description="Build or upload a TRT Arduino sketch.")
+    parser.add_argument("--mode", help="Build a TRT mode from TRT-arduino/modes")
+    parser.add_argument("--board", help="PlatformIO board ID (default: uno)")
+    parser.add_argument("--port", help="Serial upload port")
+    parser.add_argument("--build-only", action="store_true", help="Build without uploading")
+    parser.add_argument("--upload-existing", action="store_true", help="Upload a previously built mode project")
+    arguments = parser.parse_args()
+
+    if arguments.mode is None:
+        if arguments.board or arguments.port or arguments.build_only or arguments.upload_existing:
+            parser.error("--board, --port, --build-only, and --upload-existing require --mode")
+        return False, False
+    if arguments.build_only and arguments.upload_existing:
+        parser.error("--build-only and --upload-existing cannot be combined")
+    if not re.fullmatch(r"mode_\d{4}_[a-z0-9_]+", arguments.mode):
+        parser.error(f"Invalid mode name: {arguments.mode}")
+
+    PROJECT = arguments.mode
+    BOARD = arguments.board or "uno"
+    BOARD_FAMILY = "esp32" if BOARD.lower().startswith("esp32") else "arduino"
+    if BOARD_FAMILY == "esp32":
+        TRT_HAS_STL = 1
+        TRT_HAS_DYNAMIC_MEMORY = 1
+        TRT_HAS_MODULES = 1
+        TRT_MAX_FRAME_SIZE = 256
+    BOARD_NAME = PROJECT
+    BOARD_TYPE = BOARD.upper()
+    COM_PORT = arguments.port
+    SKETCH = ROOT / "TRT-arduino" / "modes" / f"{PROJECT}.ino"
+    BUILD_ROOT = ROOT / ".trt-build" / PROJECT
+    PLATFORMIO_WRAPPER = BUILD_ROOT / "platformio_wrapper.py"
+    if not SKETCH.is_file():
+        parser.error(f"Arduino mode sketch not found: {SKETCH}")
+    if arguments.upload_existing and not (BUILD_ROOT / "platformio.ini").is_file():
+        parser.error(f"No staged build found for {PROJECT}; run 'trt build arduino {PROJECT}' first")
+    return arguments.build_only, arguments.upload_existing
+
+
 def main():
+    build_only, upload_existing = configure_arguments()
+
+    if importlib.util.find_spec("platformio") is None:
+        print(
+            "PlatformIO Core is not installed for this Python interpreter.\n"
+            f"Install it with: {sys.executable} -m pip install platformio",
+            file=sys.stderr,
+        )
+        return 1
 
     build_id = next_build_id()
 
     commit = git_commit()
 
     try:
-        stage_sources()
-
-        write_metadata(build_id)
-
-        run_platformio(
-            "run",
-            "-t",
-            "upload",
-        )
+        if upload_existing:
+            metadata = json.loads((BUILD_ROOT / "trt-board.json").read_text(encoding="utf-8"))
+            if metadata.get("active_mode") != PROJECT or metadata.get("platformio_board") != BOARD:
+                raise ValueError(
+                    f"The staged project is not {PROJECT} for PlatformIO board {BOARD}; rebuild it first"
+                )
+            build_id = int(metadata["build_id"])
+            if build_id != next_build_id():
+                raise ValueError(f"Staged build ID {build_id:06d} is stale; rebuild {PROJECT} before uploading")
+            upload_arguments = ["run", "-t", "upload"]
+            if COM_PORT:
+                upload_arguments.extend(("--upload-port", COM_PORT))
+            run_platformio(*upload_arguments)
+        else:
+            stage_sources()
+            write_metadata(build_id)
+            if build_only:
+                run_platformio("run")
+            else:
+                run_platformio("run", "-t", "upload")
 
     except Exception as error:
 
@@ -432,10 +502,8 @@ def main():
 
         return 1
 
-    record_success(
-        build_id,
-        commit,
-    )
+    if not build_only:
+        record_success(build_id, commit)
 
     print("\n-----------------------------------")
     print("TRT Build Information")
@@ -445,9 +513,9 @@ def main():
     print(f"Board ID       : {BOARD_ID:03d}")
     print(f"Board Type     : {BOARD_TYPE}")
     print(f"Version        : {FW_VERSION}")
-    print(f"Port           : {COM_PORT}")
-    print("Build Result   : SUCCESS")
-    print("Upload Result  : SUCCESS")
+    print(f"Port           : {COM_PORT or 'auto-detect'}")
+    print(f"Build Result   : {'NOT REQUESTED' if upload_existing else 'SUCCESS'}")
+    print(f"Upload Result  : {'NOT REQUESTED' if build_only else 'SUCCESS'}")
 
     return 0
 

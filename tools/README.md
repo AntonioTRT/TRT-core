@@ -1,14 +1,22 @@
 # TRT Core Upload Workflow
 
-Configure the constants at the top of `upload.py`, then run:
+For the legacy sketch upload, configure the constants at the top of `upload.py`, then run:
 
 ```powershell
 python tools/upload.py
 ```
 
-Arduino and ESP32 sketches are not yet TRT modes (`mode_<ID>_<name>`, see `docs/modes.md`): they report their sketch name as ACTIVE_MODE, so the CLI shows `NO MODE`, and `trt board update` does not support them yet.
+Arduino modes use the standard `mode_<ID>_<name>` naming and the shared Arduino runtime. The
+initial mode is `TRT-arduino/modes/mode_0000_base.ino`; use the CLI workflow documented in
+`boards/arduino/README.md` to build or upload it. Arduino `trt board update` is not implemented.
 
 The tool leaves each source sketch under `TRT-arduino/` untouched. It stages an isolated PlatformIO project in `.trt-build/<project>/`, generates `trt-board.json`, `src/trt_board_profile.h`, and a wrapper, then invokes PlatformIO upload.
+
+With `--mode mode_<ID>_<name>`, `upload.py` stages that mode sketch and sets ACTIVE_MODE to the
+standard mode name. Add `--build-only` to compile without uploading; `--upload-existing` uploads the
+previously staged mode project; `--board` selects a PlatformIO board ID and `--port` optionally
+selects an upload port. Without `--mode`, the existing configured legacy sketch upload remains
+unchanged.
 
 `BOARD` is passed directly to the generated `.trt-build/<project>/platformio_wrapper.py` launcher, which runs `platformio project init --board`. The launcher injects the operating system trust store with `truststore` before importing PlatformIO, allowing PlatformIO downloads to use corporate SSL-inspection certificates. PlatformIO resolves the platform, toolchain, and board definition, so the upload tool does not maintain a board allowlist. Invalid board IDs are reported by PlatformIO.
 
@@ -18,9 +26,10 @@ The serial redirect is optional. Set `REDIRECT_APPLICATION_SERIAL_TO_SERIAL1` to
 
 A `build_registry.csv` row is appended only after PlatformIO reports that both compilation and upload succeeded. Failed attempts reuse the next unconsumed build ID.
 
-The generated project stages TRT-Core's protocol, dispatcher, board context, capability manager, module registry, and `SystemService`. It also stages the generic Arduino runtime from `boards/arduino/runtime`. This runtime owns the primary `Serial` transport, registers only `SYSTEM`, and responds to `FW_VERSION`, `BOARD_VERSION`, `CAPABILITIES`, and `BUILD_ID`.
-
-The current TRT-Core discovery runtime uses the C++ standard library and is not AVR-safe. It cannot build on an Arduino Uno until an AVR discovery subset replaces dynamic containers, `std::function`, smart pointers, strings, and C++ standard-wrapper headers. AVR support must use fixed-capacity frame/payload buffers, a static command table, a fixed capability bitset, C strings, and `<stdint.h>` / `<stddef.h>`.
+For an Uno the generated project uses `TRT_HAS_STL=0`, fixed frame and payload buffers, a static
+command table, a capability bitset, and static board/runtime objects. The runtime owns the primary
+`Serial` transport, registers the shared system commands plus HWID, and reports the mode profile
+and stable pin-read HWID. `SystemService` and `HeartbeatService` remain shared TRT-Core services.
 
 The generated wrapper preserves the application lifecycle by renaming its `setup()` and `loop()`:
 
@@ -36,12 +45,22 @@ void loop() {
 }
 ```
 
+TRT runtime setup runs before application setup. The wrapper runs the application loop and then
+polls TRT once per iteration; this is intentionally a small cooperative integration, not a second
+runtime architecture.
+
 TRT owns the primary `Serial` transport. When `REDIRECT_APPLICATION_SERIAL_TO_SERIAL1` is enabled, wrapped application output is redirected to `Serial1`; that setting is appropriate only for multi-UART boards. When it is disabled, wrapped application `Serial` calls are routed to a no-op sink so an Uno application cannot reconfigure or corrupt TRT's only USB serial stream.
 
-Install PlatformIO before running the workflow:
+Install PlatformIO into the same Python environment that runs the command:
 
 ```powershell
 python -m pip install platformio
+```
+
+The wrapper uses `truststore` when installed, which is useful on corporate networks that inspect
+TLS certificates; it is optional on networks where Python's normal certificate validation works:
+
+```powershell
 python -m pip install truststore
 ```
 

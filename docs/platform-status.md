@@ -1,6 +1,6 @@
 # Platform status and cross-platform architecture
 
-> Version 1.0.0 milestone (2026-11-26): STM32 validated end to end (HWID, modes, `trt board update`, MATCH / MISMATCH). Arduino and ESP32 are not yet on the mode architecture; see `release-1.0-readiness.md`.
+> Version 1.0.0 milestone (2026-11-26): STM32 validated end to end (HWID, modes, `trt board update`, MATCH / MISMATCH). Arduino now has a source-level Base Mode/runtime path; Uno build and hardware validation remain. ESP32 is not yet on the mode architecture; see `release-1.0-readiness.md`.
 
 State of the repository today. For the wire format see `protocol-v0.1-wire-format.md`, for commands `commands-v0.1.md`, for heartbeat `event-system.md`, for the mode architecture `modes.md`, for STM32 modes `stm32-modes.md`, for HWID and the update workflow `hwid-and-firmware-update.md`, for the Version 1.0.0 milestone and its reservations `release-1.0-readiness.md`.
 
@@ -31,9 +31,9 @@ TRT-CLI (host)  <-- serial, TRT V0.1 frames -->  board runtime  -->  shared TRT-
 | UPTIME | 0x0008 | DATA, 4 bytes big-endian ms since boot (NACK unsupported if the runtime supplies no clock) |
 | RUNTIME | 0x0009 | DATA, 1 byte, 0x01 RUNNING |
 | ACTIVE_MODE | 0x000A | DATA, ASCII mode name `mode_<ID>_<name>` (formerly ACTIVE_PROGRAM; NACK unsupported if none declared) |
-| HWID | 0x000B | DATA, 2 bytes big-endian daughter-board hardware ID (opt-in: STM32 CubeIDE runtime only; NACK unsupported elsewhere) |
+| HWID | 0x000B | DATA, 2 bytes big-endian daughter-board hardware ID (STM32 CubeIDE and Arduino runtime; NACK unsupported if the Arduino pin sample is unstable) |
 
-Where the values come from: UPTIME uses the millisecond clock the runtime already gives `HeartbeatService` (set on `BoardContext`); ACTIVE_MODE is `BoardInfo::active_mode` (STM32 CubeIDE: the `mode_name` of the compiled mode; Arduino: the upload project name and ESP32: `esp32_discovery`, which are not standard mode names, so the CLI shows `NO MODE`; PlatformIO STM32 and the simulator: none, so unsupported). Build date/time are not available in TRT-Core and are not reported.
+Where the values come from: UPTIME uses the millisecond clock the runtime already gives `HeartbeatService` (set on `BoardContext`); ACTIVE_MODE is `BoardInfo::active_mode` (STM32 CubeIDE: the `mode_name` of the compiled mode; Arduino: the selected `mode_<ID>_<name>`; ESP32: `esp32_discovery`, which is not a standard mode name, so the CLI shows `NO MODE`; PlatformIO STM32 and the simulator: none, so unsupported). Build date/time are not available in TRT-Core and are not reported.
 
 Exception: the PlatformIO STM32 runtime replaces STATUS with a version that reports WARNING when its queue overflowed or bytes were dropped. The simulator keeps its own PING (`DATA PONG`), INFO and STATUS, which its tests pin; it is not a hardware platform.
 
@@ -43,7 +43,7 @@ Terminology (see `hwid-and-firmware-update.md`): **board address** = the TRT com
 
 | Platform | Runtime | Board address | Build workflow | Flash workflow | Heartbeat | Hardware validation |
 |---|---|---|---|---|---|---|
-| Arduino Uno (AVR) | `boards/arduino/runtime` | set in `tools/upload.py` (101) | `tools/upload.py` (PlatformIO) | same step (upload) | Yes (`millis()`) | Uno flashed and answering through TRT-CLI (earlier milestone, before PING/INFO/STATUS moved into `SystemService`) |
+| Arduino Uno (AVR) | `boards/arduino/runtime` | set in `tools/upload.py` (101) | `trt build arduino <mode>` (PlatformIO) | `trt flash arduino uno [mode]` (upload stored build) | Yes (`millis()`) | Source implemented; not yet re-built or re-validated on hardware with the mode/HWID path |
 | ESP32 | `boards/esp32/runtime` | 301 (profile header) | `tools/upload.py`, `BOARD = "esp32*"` | same step | Yes (`millis()`) | None recorded in these repositories |
 | STM32 NUCLEO-L073RZ, CubeIDE | `boards/stm32/runtime` + `TRT-stm32/am modulation` | 201 (`stm32_board_profile.h`) | `trt build stm32 <mode>` (CMake) or STM32CubeIDE | `trt flash stm32 [mode]` (STM32CubeProgrammer) or CubeIDE; `trt board update <address>` selects by HWID | Yes (SysTick) | 2026-11-26 on COM9: all five applications built; idle, blink and analog family flashed and observed; HWID read; `trt board update` validated end to end; USART overrun lock-up found and fixed |
 | STM32 NUCLEO-L073RZ, PlatformIO | `TRT-stm32/src` (own runtime, GPIO/DAC/LED capabilities) | 2 | `pio run -d TRT-stm32` | `trt flash stm32 --platformio` | Yes in current source (HAL tick) | COM20 board answers all six commands; it runs an older image (build 000000) that sends no heartbeat. The COM9 board ran such an image until 2026-11-26 (no HWID/ACTIVE_MODE); it now runs the CubeIDE firmware |
@@ -54,7 +54,8 @@ Discovery (all hardware runtimes, from source): PING, FW_VERSION, BOARD_VERSION,
 
 ## Build and flash
 
-- **Arduino / ESP32**: `python tools/upload.py` stages an isolated PlatformIO project under `.trt-build/<project>/` from the shared sources and uploads it; a `build_registry.csv` row is added after a successful build and upload. See `tools/README.md`.
+- **Arduino**: `trt list-modes arduino`, `trt build arduino <mode>`, and `trt flash arduino uno [mode]` use `tools/upload.py` to stage the shared runtime. Flash uploads the previously built project; a `build_registry.csv` row is added only after successful upload. See `boards/arduino/README.md`.
+- **ESP32**: `python tools/upload.py` stages its existing sketch/runtime and uploads it; mode selection and HWID are not implemented. See `tools/README.md`.
 - **STM32 modes** (CubeIDE project):
   - `trt list-modes stm32` lists the modes (`mode_<ID>_<name>`).
   - `trt build stm32 <mode>` builds one with TRT-Core included and stores `artifacts/<mode>/<mode>.elf` plus `artifacts/latest.json`; it never flashes.
@@ -66,7 +67,7 @@ Discovery (all hardware runtimes, from source): PING, FW_VERSION, BOARD_VERSION,
 
 ## Modes
 
-Every image is TRT-Core + Base Mode + one mode; mode IDs equal the daughter-board HWID family codes of `TRT_CHAINING_SPEC_v0.1` (D-09) and are common to all platforms (`modes.md`). On STM32 (`TRT-stm32/am modulation`) `main.c` is a launcher; `mode_launcher.c` reads the HWID, starts and polls TRT-Core (Base Mode) and calls the mode; each mode is `Sources/modes/mode_<ID>_<name>.c` implementing `mode_init()` / `mode_loop()`. Modes today: `mode_0000_base` (Base Mode), `mode_0002_analog`, `mode_0012_blink` (experimental), and placeholders `mode_0003_keypad`, `mode_0004_encoder`, `mode_0005_display_i2c`, `mode_0006_display_spi`, `mode_0007_led`. Arduino and ESP32 do not have the mode layout or HWID yet (readiness table in `modes.md`). Details and the procedure to add one: `stm32-modes.md`; HWID and update workflow: `hwid-and-firmware-update.md`.
+Every image is TRT-Core + Base Mode + one mode; mode IDs equal the daughter-board HWID family codes of `TRT_CHAINING_SPEC_v0.1` (D-09) and are common to all platforms (`modes.md`). On STM32 (`TRT-stm32/am modulation`) `main.c` is a launcher; `mode_launcher.c` reads the HWID, starts and polls TRT-Core (Base Mode) and calls the mode; each mode is `Sources/modes/mode_<ID>_<name>.c` implementing `mode_init()` / `mode_loop()`. Arduino now uses the same standard mode names in `TRT-arduino/modes/` and its existing sketch wrapper, with `setup()` / `loop()` as the mode lifecycle; the first Base Mode and stable D3..D6 HWID read are implemented in source but need target validation. ESP32 does not have the mode layout or HWID yet. Details and the procedure to add a STM32 mode: `stm32-modes.md`; HWID and update workflow: `hwid-and-firmware-update.md`.
 
 ## Host side (TRT-CLI)
 

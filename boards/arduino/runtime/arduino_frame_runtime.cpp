@@ -23,6 +23,19 @@ uint16_t error_identifier(trt::core::errors::ErrorCode error) {
     }
 }
 
+#if defined(TRT_ARDUINO_PROTOCOL_DEBUG)
+void log_packet(const char* direction, uint16_t board_id, uint16_t sequence_id, uint16_t command) {
+    Serial.print(F("[TRT] "));
+    Serial.print(direction);
+    Serial.print(F(" board="));
+    Serial.print(board_id);
+    Serial.print(F(" seq="));
+    Serial.print(sequence_id);
+    Serial.print(F(" command=0x"));
+    Serial.println(command, HEX);
+}
+#endif
+
 }  // namespace
 
 namespace trt {
@@ -88,11 +101,17 @@ void ArduinoFrameRuntime::process_frame() {
     const auto parsed = parser_.parse(frame_buffer_, frame_length_);
 #endif
     if (!parsed.ok) {
+#if defined(TRT_ARDUINO_PROTOCOL_DEBUG)
+        Serial.println(F("[TRT] RX invalid frame"));
+#endif
         core::dispatcher::CommandResult result;
         result.error = core::errors::ErrorCode::kInvalidFrame;
         send_result(0, result);
         return;
     }
+#if defined(TRT_ARDUINO_PROTOCOL_DEBUG)
+    log_packet("RX", parsed.frame.board_id, parsed.frame.seq_id, parsed.frame.command);
+#endif
     send_result(parsed.frame.seq_id, dispatcher_.dispatch(parsed.frame, context_));
 }
 
@@ -127,13 +146,27 @@ void ArduinoFrameRuntime::send_result(uint16_t sequence_id, const core::dispatch
     }
 #if TRT_HAS_STL
     const auto encoded = encoder_.encode(response);
+#if defined(TRT_ARDUINO_PROTOCOL_DEBUG)
+    const bool sent = transport_.send(encoded.data(), encoded.size());
+    log_packet(sent ? "TX" : "TX_FAIL", response.board_id, response.seq_id, response.command);
+#else
     transport_.send(encoded.data(), encoded.size());
+#endif
 #else
     uint8_t encoded[kMaxFrameSize]{};
     size_t encoded_length = 0;
+#if defined(TRT_ARDUINO_PROTOCOL_DEBUG)
+    if (encoder_.encode(response, encoded, sizeof(encoded), &encoded_length)) {
+        const bool sent = transport_.send(encoded, encoded_length);
+        log_packet(sent ? "TX" : "TX_FAIL", response.board_id, response.seq_id, response.command);
+    } else {
+        Serial.println(F("[TRT] TX_ENCODE_FAIL"));
+    }
+#else
     if (encoder_.encode(response, encoded, sizeof(encoded), &encoded_length)) {
         transport_.send(encoded, encoded_length);
     }
+#endif
 #endif
 }
 

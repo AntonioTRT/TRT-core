@@ -32,6 +32,42 @@ trt::core::board::BoardInfo make_board_info() {
 }
 #endif
 
+bool read_hwid(uint16_t& hwid) {
+    constexpr uint8_t kRequiredSamples = 3;
+    constexpr uint8_t kMaxSamples = 5;
+    constexpr unsigned long kSampleIntervalMs = 10;
+
+    for (uint8_t bit = 0; bit < 4; ++bit) {
+        pinMode(trt_profile::kHwidPins[bit], INPUT);
+    }
+
+    uint16_t previous = 0;
+    uint8_t stable_samples = 0;
+    for (uint8_t sample_index = 0; sample_index < kMaxSamples; ++sample_index) {
+        uint16_t current = 0;
+        for (uint8_t bit = 0; bit < 4; ++bit) {
+            if (digitalRead(trt_profile::kHwidPins[bit]) == HIGH) {
+                current |= static_cast<uint16_t>(1U << bit);
+            }
+        }
+
+        if (stable_samples != 0 && current == previous) {
+            ++stable_samples;
+        } else {
+            previous = current;
+            stable_samples = 1;
+        }
+        if (stable_samples >= kRequiredSamples) {
+            hwid = current;
+            return true;
+        }
+        if (sample_index + 1U < kMaxSamples) {
+            delay(kSampleIntervalMs);
+        }
+    }
+    return false;
+}
+
 class Runtime {
    public:
 #if TRT_HAS_STL
@@ -58,7 +94,12 @@ class Runtime {
 
     void setup() {
         context_.capabilities().register_capability(trt::core::capabilities::Capability::kSystem);
+        uint16_t hwid = 0;
+        if (read_hwid(hwid)) {
+            context_.set_hwid(hwid);
+        }
         trt::core::services::SystemService{}.register_commands(registry_);
+        trt::core::services::SystemService{}.register_hwid_command(registry_);
     #if TRT_HAS_STL
         transport_->connect();
     #else

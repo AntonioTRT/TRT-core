@@ -5,7 +5,8 @@
 How a TRT board knows which daughter board it carries, which mode it must run, how the CLI shows
 whether the two match, and how `trt board update` fixes a mismatch. The mode architecture itself
 (standard modes, Base Mode, mismatch fallback, status LED, cross-platform rules) is in `modes.md`.
-STM32 is implemented and validated on hardware; Arduino and ESP32 are not yet.
+STM32 is implemented and validated on hardware. Arduino has a source-level Uno HWID/Base Mode
+integration but still needs a board build and hardware validation; ESP32 is not yet implemented.
 
 ## Terminology
 
@@ -66,6 +67,11 @@ TRT-Core owns the pin knowledge; TRT-CLI keeps no table. Each platform has one p
 A new platform adds `boards/<platform>/runtime/<platform>_board_profile.h` with `@hwid-pins`; no CLI change
 is needed, and when you change the pins in code, change the tag in the same commit. Arduino has no
 hand-written profile (`tools/upload.py` generates it), so its header is metadata only.
+
+The Arduino runtime uses the pin numbers D3..D6 from that metadata. Since an Uno has no internal
+pull-down, external pull-downs must define open/GND as zero and VCC as one. A bounded startup read
+requires three equal samples within five reads; an unstable input leaves HWID unsupported. This
+source-level integration has not yet been validated on an Arduino board.
 
 ## Reading the status
 

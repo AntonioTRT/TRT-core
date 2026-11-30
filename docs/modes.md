@@ -7,8 +7,9 @@ ESP32): the same ID means the same daughter-board family and the same behaviour 
 allows it.
 
 Status (Version 1.0.0 milestone, 2026-11-26): naming, the mode table and Base Mode are implemented on
-STM32 and validated on hardware. The mismatch fallback, the status LED standard and the Arduino/ESP32
-ports are **specified, not implemented**; each section says which.
+STM32 and validated on hardware. Arduino now has a source-level Base Mode/runtime integration
+(build and hardware validation still required); other Arduino modes, ESP32 mode support, the mismatch
+fallback, and the status LED standard are **not implemented**.
 
 Related: `hwid-and-firmware-update.md` (terminology, status display, `trt board update`),
 `stm32-modes.md` (STM32 project layout), `release-1.0-readiness.md` (milestone and reservations).

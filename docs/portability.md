@@ -20,7 +20,10 @@ All targets share the same TRT wire format, sync word, protocol version, command
 | Dynamic allocation | Implicit in STL containers, strings, functions, and shared pointers | Optional | Disallow in static-memory builds. |
 | `<cstdint>`, `<cstddef>` | Protocol and interface headers | Required everywhere as type semantics, not as C++ wrapper headers | Use `<stdint.h>` and `<stddef.h>` in portable low-level headers when `TRT_HAS_STL=0`. |
 
-The current Arduino Uno failure occurs because the active general runtime requires `string`, `vector`, `array`, `unordered_set`, `unordered_map`, `functional`, and `memory`. The AVR toolchain used by the target does not provide the required C++ standard-library headers, and the Uno's 2 KB RAM budget is incompatible with the runtime's dynamic allocation model.
+The Arduino Uno runtime selects `TRT_HAS_STL=0`: fixed frame/payload buffers, function-pointer
+handlers, a capability bitset, C-string board metadata, and static transport/context objects avoid
+the dynamic STL path. The current mode integration uses this existing static-memory path; an AVR
+PlatformIO build and hardware validation remain required before treating it as certified support.
 
 ## Feature Configuration
 
@@ -82,10 +85,10 @@ Phase 1 is implemented in the single TRT-core repository. The feature-selected p
 
 - Fixed `Frame` and `CommandResult` payload buffers.
 - Pointer-and-length parser input and caller-owned encoder output.
-- An eight-entry function-pointer command table (PING, INFO, STATUS, FW_VERSION, BOARD_VERSION, CAPABILITIES, BUILD_ID).
+- A fixed-capacity function-pointer command table for shared system commands and optional HWID.
 - A fixed capability bitmap.
 - Static `BoardContext`, transport, dispatcher, and runtime objects.
-- `SystemService` handlers for PING (ACK), INFO, STATUS (READY), version, board revision, capabilities, and six-digit build ID. The 429 B RAM / 7478 B flash figure below was measured before PING, INFO and STATUS were added to `SystemService` and the table grew from four to eight entries; re-measure on the next Uno build.
+- `SystemService` handlers for PING (ACK), INFO, STATUS (READY), version, board revision, capabilities, build ID, uptime, runtime, active mode, and optional HWID. Re-measure image size after the complete command set is built for Uno.
 
 The generated Uno PlatformIO configuration defines:
 
