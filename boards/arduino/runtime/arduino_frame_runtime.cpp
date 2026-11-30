@@ -56,7 +56,7 @@ void ArduinoFrameRuntime::poll() {
         accept_byte(received[index]);
     }
     // Presence indicator for TRT-cli `trt listen` (shared logic in core/services).
-    heartbeat_.poll(transport_, context_.info().board_id);
+    heartbeat_.poll(transport_, context_.info().board_id, context_.has_hwid(), context_.hwid());
 }
 
 void ArduinoFrameRuntime::accept_byte(uint8_t value) {

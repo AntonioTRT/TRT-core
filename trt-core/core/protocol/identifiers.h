@@ -35,7 +35,7 @@ constexpr uint8_t kFlagEvent = 0x02;
 
 // Board -> host event identifiers (0x9000 range, separate from commands and responses).
 enum class EventId : uint16_t {
-    kHeartbeat = 0x9001,
+    kHeartbeat = 0x9001,  // optional HWID payload: 2-byte big-endian hardware ID
 };
 
 enum class ResponseId : uint16_t {

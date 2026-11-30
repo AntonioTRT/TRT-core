@@ -6,9 +6,26 @@
 #include "core/protocol/encoder.h"
 #include "core/protocol/identifiers.h"
 #include "core/protocol/parser.h"
+#include "core/services/heartbeat_service.h"
 #include "simulator/simulator_board.h"
+#include "transports/transport.h"
 
 namespace {
+
+class CaptureTransport : public trt::transports::ITransport {
+   public:
+    bool connect() override { return true; }
+    void disconnect() override {}
+    bool send(const uint8_t* data, size_t length) override {
+        sent.assign(data, data + length);
+        return true;
+    }
+    size_t receive(uint8_t*, size_t) override { return 0; }
+
+    std::vector<uint8_t> sent;
+};
+
+uint32_t heartbeat_clock() { return 1000; }
 
 using trt::core::protocol::CommandId;
 using trt::core::protocol::ErrorId;
@@ -159,6 +176,29 @@ int main() {
         auto response = exchange(board, 12, static_cast<uint16_t>(CommandId::kActiveMode));
         assert(response.command == static_cast<uint16_t>(ResponseId::kNack));
         assert(response.payload == u16_to_be(static_cast<uint16_t>(ErrorId::kUnsupportedCommand)));
+    }
+
+    {
+        CaptureTransport transport;
+        trt::core::services::HeartbeatService heartbeat(heartbeat_clock);
+        heartbeat.poll(transport, 101, true, 0x002A);
+
+        trt::core::protocol::ProtocolParser parser;
+        const auto parsed = parser.parse(transport.sent);
+        assert(parsed.ok);
+        assert(parsed.frame.command == static_cast<uint16_t>(trt::core::protocol::EventId::kHeartbeat));
+        assert(parsed.frame.payload == std::vector<uint8_t>({0x00, 0x2A}));
+    }
+
+    {
+        CaptureTransport transport;
+        trt::core::services::HeartbeatService heartbeat(heartbeat_clock);
+        heartbeat.poll(transport, 2);
+
+        trt::core::protocol::ProtocolParser parser;
+        const auto parsed = parser.parse(transport.sent);
+        assert(parsed.ok);
+        assert(parsed.frame.payload.empty());
     }
 
     return 0;
