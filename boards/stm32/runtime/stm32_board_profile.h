@@ -2,6 +2,9 @@
 
 #include <cstdint>
 
+// Platform metadata read by TRT-CLI (`trt board hwid-pins`). Keep these tags next to the values they describe.
+// @hwid-pins: D3=PB3 D4=PB5 D5=PB4 D6=PB10
+// @board-id: 201
 namespace trt_profile {
 constexpr uint16_t kBoardId = 201;
 constexpr uint32_t kBuildId = 1;

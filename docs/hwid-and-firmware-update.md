@@ -51,6 +51,22 @@ each code is fixed by `TRT_CHAINING_SPEC_v0.1` decision D-09 (in `trt_docs`); th
 The HWID is read once at boot (three identical samples), before the mode touches any pin. Changing
 the daughter board needs a reset (or the reflash done by `trt board update`).
 
+### Platform metadata tags (source of truth for the CLI)
+
+TRT-Core owns the pin knowledge; TRT-CLI keeps no table. Each platform has one profile header,
+`boards/<platform>/runtime/<platform>_board_profile.h`, carrying `// @tag: value` comment lines that
+`trt board hwid-pins --platform <platform>` reads:
+
+| Tag | Value | Meaning |
+|---|---|---|
+| `@hwid-pins` | `D3=PB3 D4=PB5 D5=PB4 D6=PB10` | `<Arduino pin>=<MCU pin>`, **HWID bit 0 first** (D3 = bit 0, D6 = bit 3). Exactly 4 entries. |
+| `@board-id` | `201` | Board ID; must equal `kBoardId` in the same header (checked by a CLI test). |
+| `@board-id-pins` | free text (future) | Reserved for pin-based Board ID, read by a future `trt board board-id-pins`. |
+
+A new platform adds `boards/<platform>/runtime/<platform>_board_profile.h` with `@hwid-pins`; no CLI change
+is needed, and when you change the pins in code, change the tag in the same commit. Arduino has no
+hand-written profile (`tools/upload.py` generates it), so its header is metadata only.
+
 ## Reading the status
 
 Every board view shows the same fields with the same words:
