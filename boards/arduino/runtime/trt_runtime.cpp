@@ -32,6 +32,16 @@ trt::core::board::BoardInfo make_board_info() {
 }
 #endif
 
+uint16_t read_hwid_raw() {
+    uint16_t current = 0;
+    for (uint8_t bit = 0; bit < 4; ++bit) {
+        if (digitalRead(trt_profile::kHwidPins[bit]) == HIGH) {
+            current |= static_cast<uint16_t>(1U << bit);
+        }
+    }
+    return current;
+}
+
 bool read_hwid(uint16_t& hwid) {
     constexpr uint8_t kRequiredSamples = 3;
     constexpr uint8_t kMaxSamples = 5;
@@ -100,6 +110,7 @@ class Runtime {
         }
         trt::core::services::SystemService{}.register_commands(registry_);
         trt::core::services::SystemService{}.register_hwid_command(registry_);
+        frame_runtime_.set_hwid_reader(read_hwid_raw);  // re-read while running
     #if TRT_HAS_STL
         transport_->connect();
     #else

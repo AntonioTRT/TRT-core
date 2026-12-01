@@ -48,7 +48,9 @@ It is intended for development and validation, and is safe to leave enabled.
 
 ### Heartbeat does NOT replace discovery
 
-Heartbeat indicates runtime presence and, on Arduino when available, carries the board's HWID. It does not carry version or capability data. Discovery remains a host-initiated request/response exchange and stays responsible for:
+Heartbeat indicates runtime presence and carries the board's HWID (2 bytes) on STM32 and Arduino. When
+the running HWID monitor accepts a different HWID, the next heartbeat is sent at once instead of
+waiting for the period, so `trt listen` shows `HWID CHANGED` within ~300 ms. It does not carry version or capability data. Discovery remains a host-initiated request/response exchange and stays responsible for:
 
 - GET_VERSION (FW_VERSION)
 - GET_ID (BOARD_VERSION)

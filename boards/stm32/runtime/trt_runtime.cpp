@@ -17,6 +17,7 @@ namespace {
 const char* g_active_mode = "";
 bool g_has_hwid = false;
 uint16_t g_hwid = 0;
+uint16_t (*g_hwid_reader)() = nullptr;
 
 class Runtime {
    public:
@@ -41,6 +42,9 @@ class Runtime {
         if (g_has_hwid) {
             context_.set_hwid(g_hwid);
             trt::core::services::SystemService{}.register_hwid_command(registry_);
+        }
+        if (g_hwid_reader != nullptr) {
+            frame_runtime_.set_hwid_reader(g_hwid_reader);
         }
         transport_->connect();
     }
@@ -68,6 +72,8 @@ void trt_runtime_set_hwid(uint16_t hwid) {
     g_hwid = hwid;
     g_has_hwid = true;
 }
+
+void trt_runtime_set_hwid_reader(uint16_t (*reader)(void)) { g_hwid_reader = reader; }
 
 void trt_runtime_setup() { runtime().setup(); }
 

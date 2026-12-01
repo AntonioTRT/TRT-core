@@ -20,7 +20,7 @@ Related: `hwid-and-firmware-update.md` (terminology, status display, `trt board 
 |---|---|
 | **Board Address** | System-level TRT address in every frame (`BOARD_ID` field) and CLI command: 101, 201, 301. Not a hardware identifier. |
 | **Board ID** | Future carrier-board identifier that selects a carrier profile. Not implemented; expected: ADC resistor-divider identification. Not the HWID. |
-| **HWID** | Daughter-board family code, 4 bits read at boot. Determines which mode must be installed. |
+| **HWID** | Daughter-board family code, 4 bits read at boot and re-checked while running (100 ms, debounced). Determines which mode must be installed. |
 | **Mode** | Firmware behaviour for one family, `mode_<ID>_<name>`, mode ID = HWID code. Replaces "program" / "application". |
 | **Base Mode** | Mode 0000: the TRT recovery and maintenance runtime, present in every image. |
 

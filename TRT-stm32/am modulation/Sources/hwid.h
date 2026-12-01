@@ -19,6 +19,10 @@ extern "C" {
 
 uint16_t hwid_read(void);
 
+// One raw sample of the ID lines (no reconfiguration, no waiting). Valid after hwid_read();
+// TRT-Core calls it periodically to notice a daughter-board change while running.
+uint16_t hwid_sample(void);
+
 #ifdef __cplusplus
 }
 #endif

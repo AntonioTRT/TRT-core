@@ -26,6 +26,9 @@ class HeartbeatService {
     // Sends one heartbeat if the interval elapsed. The first call sends immediately.
     void poll(transports::ITransport& transport, uint16_t board_id, bool has_hwid = false, uint16_t hwid = 0);
 
+    // Makes the next poll() send at once (e.g. after the HWID changed), then the period resumes.
+    void send_now();
+
    private:
     Clock now_ms_;
     uint32_t interval_ms_;

@@ -12,6 +12,8 @@ namespace services {
 HeartbeatService::HeartbeatService(Clock now_ms, uint32_t interval_ms)
     : now_ms_(now_ms), interval_ms_(interval_ms) {}
 
+void HeartbeatService::send_now() { started_ = false; }
+
 void HeartbeatService::poll(transports::ITransport& transport, uint16_t board_id, bool has_hwid, uint16_t hwid) {
     const uint32_t now = now_ms_();
     if (started_ && static_cast<uint32_t>(now - last_sent_ms_) < interval_ms_) {

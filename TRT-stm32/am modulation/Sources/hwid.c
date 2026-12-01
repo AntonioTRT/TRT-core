@@ -9,6 +9,7 @@
 static const uint8_t hwid_pins[] = {3U, 5U, 4U, 10U};
 #define HWID_BITS (sizeof(hwid_pins) / sizeof(hwid_pins[0]))
 #define HWID_SAMPLES 3U
+#define HWID_MAX_SAMPLES 50U  // bounded: a bouncing line must not hang the boot
 
 static void settle_delay(void)
 {
@@ -45,12 +46,17 @@ uint16_t hwid_read(void)
 
     // Require identical consecutive samples so a bouncing contact cannot select the wrong mode.
     uint16_t hwid = sample();
-    for (uint32_t agreed = 1; agreed < HWID_SAMPLES;)
+    for (uint32_t agreed = 1, taken = 1; agreed < HWID_SAMPLES && taken < HWID_MAX_SAMPLES; ++taken)
     {
         settle_delay();
         const uint16_t next = sample();
         agreed = (next == hwid) ? agreed + 1U : 1U;
         hwid = next;
     }
-    return hwid;
+    return hwid;  // still unstable after HWID_MAX_SAMPLES: the last sample; the running monitor corrects it
+}
+
+uint16_t hwid_sample(void)
+{
+    return sample();
 }

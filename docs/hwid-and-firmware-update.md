@@ -49,8 +49,14 @@ mode name (`mode_0002_analog`). A carrier with nothing fitted reads `0000` (Base
 each code is fixed by `TRT_CHAINING_SPEC_v0.1` decision D-09 (in `trt_docs`); the code -> mode table is in
 `modes.md`.
 
-The HWID is read once at boot (three identical samples), before the mode touches any pin. Changing
-the daughter board needs a reset (or the reflash done by `trt board update`).
+The HWID is read at boot (three identical samples, at most 50 attempts), before the mode touches any
+pin, and then **re-read while the board runs** (`core/services/hwid_monitor`, STM32 and Arduino): one
+sample every 100 ms, a new value accepted after 3 identical samples (~300 ms). A change updates the
+HWID query, `trt boards` (MATCH / MISMATCH) and is announced by an immediate heartbeat; no reset is
+needed. Validated on the NUCLEO by switching D4 to pull-up over SWD while running: the heartbeat
+reported `0010` after ~270 ms and `trt board update --check` turned MISMATCH without a reset.
+The installed mode keeps running after a change (reporting only); the planned Base Mode fallback
+is described in `modes.md`.
 
 ### Platform metadata tags (source of truth for the CLI)
 

@@ -13,6 +13,7 @@
 void launcher_init(void)
 {
     trt_runtime_set_hwid(hwid_read());  // before the mode touches any pin
+    trt_runtime_set_hwid_reader(hwid_sample);  // TRT-Core re-reads it while running
     trt_runtime_set_active_mode(mode_name);
     trt_runtime_setup();
     mode_init();

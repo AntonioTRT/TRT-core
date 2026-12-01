@@ -17,6 +17,10 @@ void trt_runtime_set_active_mode(const char* name);
 // Optional; call before trt_runtime_setup(). Without it, HWID is reported as unsupported.
 void trt_runtime_set_hwid(uint16_t hwid);
 
+// One raw sample of the HWID lines, used to re-read the HWID while running (a daughter-board change
+// is reported without a reset). Optional; call before trt_runtime_setup().
+void trt_runtime_set_hwid_reader(uint16_t (*reader)(void));
+
 void trt_runtime_setup(void);
 void trt_runtime_poll(void);
 

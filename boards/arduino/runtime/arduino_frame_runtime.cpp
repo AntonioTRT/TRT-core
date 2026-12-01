@@ -44,9 +44,13 @@ namespace arduino {
 ArduinoFrameRuntime::ArduinoFrameRuntime(transports::ITransport& transport,
                                          core::dispatcher::CommandDispatcher& dispatcher,
                                          core::board::BoardContext& context)
-    : transport_(transport), dispatcher_(dispatcher), context_(context), heartbeat_(trt_now_ms) {
+    : transport_(transport), dispatcher_(dispatcher), context_(context), heartbeat_(trt_now_ms), hwid_monitor_(nullptr, trt_now_ms) {
     // Same clock for the UPTIME query (shared logic in core/services).
     context_.set_uptime_clock(trt_now_ms);
+}
+
+void ArduinoFrameRuntime::set_hwid_reader(core::services::HwidMonitor::Reader reader) {
+    hwid_monitor_ = core::services::HwidMonitor(reader, trt_now_ms);
 }
 
 void ArduinoFrameRuntime::poll() {
@@ -56,6 +60,9 @@ void ArduinoFrameRuntime::poll() {
         accept_byte(received[index]);
     }
     // Presence indicator for TRT-cli `trt listen` (shared logic in core/services).
+    if (hwid_monitor_.poll(context_)) {
+        heartbeat_.send_now();  // report a changed HWID at once
+    }
     heartbeat_.poll(transport_, context_.info().board_id, context_.has_hwid(), context_.hwid());
 }
 
