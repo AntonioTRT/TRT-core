@@ -23,7 +23,18 @@ enum class CommandId : uint16_t {
     kActiveMode = 0x000A,     // DATA: ASCII mode name (mode_<ID>_<name>); NACK unsupported if none is declared
     kHwid = 0x000B,           // DATA: 2 bytes, big-endian hardware ID read from the daughter-board ID pins;
                               // NACK unsupported if the runtime does not read one
+    // Chain management (TRT_CHAINING_SPEC_v0.1, section 18: 0x0020-0x003F). Phase 1.
+    kChainAssignId = 0x0020,  // master -> slave over the I2C link. Payload: 2 bytes, big-endian TRT address
+                              // of a chained board (x02..x09, e.g. 202). ACK when taken; NACK invalid
+                              // argument if refused (not a chained address, or the receiver has a host)
+    kChainTopology = 0x0021,  // host -> board, read-only. DATA: role (1: 0 standalone, 1 master, 2 slave),
+                              // transport (1: 0 UART, 1 I2C), address (2), parent (2, 0 = none), then per
+                              // occupied downstream port: port (1), assigned address (2), previous address (2)
 };
+
+// BOARD_ID that addresses "whichever board is on this link" (spec section 13: 0xFFFF broadcast).
+// Used by the chain discovery PING, which the master sends before the slave has an address.
+constexpr uint16_t kBroadcastBoardId = 0xFFFF;
 
 enum class RuntimeState : uint8_t {
     kRunning = 0x01,

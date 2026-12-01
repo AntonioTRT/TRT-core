@@ -34,6 +34,7 @@
 
 #define USART_CR1_UE   (1U << 0)
 #define USART_CR1_RE   (1U << 2)
+#define USART_CR1_RXNEIE (1U << 5)
 #define USART_CR1_TE   (1U << 3)
 #define USART_ISR_RXNE (1U << 5)
 // Receive errors: parity, framing, noise, overrun. While ORE is set the USART stops receiving,
@@ -42,6 +43,38 @@
 #define USART_ISR_TXE  (1U << 7)
 
 #define HSI16_FREQUENCY_HZ (16000000U)
+
+#define NVIC_ISER     (*(volatile uint32_t *)(0xE000E100U))
+#define NVIC_ICER     (*(volatile uint32_t *)(0xE000E180U))
+#define USART2_IRQ    (28U)
+
+namespace {
+
+// Received bytes, filled by the USART2 interrupt and drained by receive() in the main loop. The
+// hardware holds one byte only, so reading it by polling lost bytes whenever one loop pass took
+// longer than a byte time (87 us at 115200): during a blocking heartbeat send or an I2C transfer.
+constexpr uint32_t kRxBufferSize = 256U;  // power of two; more than one maximum-size frame
+volatile uint8_t g_rx_buffer[kRxBufferSize];
+volatile uint32_t g_rx_head = 0;  // written by the interrupt
+volatile uint32_t g_rx_tail = 0;  // written by receive()
+
+}  // namespace
+
+extern "C" void USART2_IRQHandler(void) {
+    const uint32_t isr = USART2_ISR;
+    if ((isr & USART_ISR_RXNE) != 0) {
+        const uint8_t value = static_cast<uint8_t>(USART2_RDR & 0xFFU);
+        const uint32_t head = g_rx_head;
+        if (head - g_rx_tail < kRxBufferSize) {  // full: drop (the host retries the frame)
+            g_rx_buffer[head % kRxBufferSize] = value;
+            g_rx_head = head + 1U;
+        }
+    }
+    // Parity, framing, noise, overrun: clear, or the interrupt repeats and reception stops.
+    if ((isr & USART_ISR_RX_ERRORS) != 0) {
+        USART2_ICR = USART_ISR_RX_ERRORS;
+    }
+}
 
 namespace trt {
 namespace stm32 {
@@ -70,13 +103,17 @@ bool Stm32UartTransport::connect() {
 
     // 8N1, x16 oversampling (reset default), no hardware flow control.
     USART2_BRR = HSI16_FREQUENCY_HZ / static_cast<uint32_t>(baud_rate_);
-    USART2_CR1 = USART_CR1_UE | USART_CR1_RE | USART_CR1_TE;
+    g_rx_head = 0;
+    g_rx_tail = 0;
+    USART2_CR1 = USART_CR1_UE | USART_CR1_RE | USART_CR1_TE | USART_CR1_RXNEIE;
+    NVIC_ISER = (1U << USART2_IRQ);
 
     connected_ = true;
     return true;
 }
 
 void Stm32UartTransport::disconnect() {
+    NVIC_ICER = (1U << USART2_IRQ);
     USART2_CR1 = 0;
     connected_ = false;
 }
@@ -97,16 +134,13 @@ size_t Stm32UartTransport::receive(uint8_t* buffer, size_t max_length) {
     if (!connected_) {
         return 0;
     }
-    // An overrun happens whenever a byte arrives while the loop is busy (e.g. sending the blocking
-    // heartbeat). The lost byte only corrupts the current frame, which the parser drops and the host
-    // retries; leaving ORE set would stop all reception until reset.
-    if ((USART2_ISR & USART_ISR_RX_ERRORS) != 0) {
-        USART2_ICR = USART_ISR_RX_ERRORS;
-    }
     size_t received = 0;
-    while (received < max_length && (USART2_ISR & USART_ISR_RXNE) != 0) {
-        buffer[received++] = static_cast<uint8_t>(USART2_RDR & 0xFFU);
+    uint32_t tail = g_rx_tail;
+    while (received < max_length && tail != g_rx_head) {
+        buffer[received++] = g_rx_buffer[tail % kRxBufferSize];
+        ++tail;
     }
+    g_rx_tail = tail;
     return received;
 }
 

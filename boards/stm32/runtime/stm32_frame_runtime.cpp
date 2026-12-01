@@ -1,6 +1,7 @@
 #include "stm32_frame_runtime.h"
 
 #include "core/protocol/identifiers.h"
+#include "transports/i2c/i2c_link.h"
 
 namespace {
 
@@ -52,6 +53,8 @@ uint16_t error_identifier(trt::core::errors::ErrorCode error) {
 namespace trt {
 namespace stm32 {
 
+uint32_t now_ms() { return trt_now_ms(); }
+
 Stm32FrameRuntime::Stm32FrameRuntime(transports::ITransport& transport,
                                      core::dispatcher::CommandDispatcher& dispatcher,
                                      core::board::BoardContext& context)
@@ -64,17 +67,27 @@ void Stm32FrameRuntime::set_hwid_reader(core::services::HwidMonitor::Reader read
     hwid_monitor_ = core::services::HwidMonitor(reader, trt_now_ms);
 }
 
+void Stm32FrameRuntime::set_link(transports::ITransport* link) { link_ = link; }
+
 void Stm32FrameRuntime::poll() {
     uint8_t received[32]{};
     const size_t length = transport_.receive(received, sizeof(received));
     for (size_t index = 0; index < length; ++index) {
         accept_byte(received[index]);
     }
+    if (link_ != nullptr) {
+        // The link delivers whole frames (one I2C write each).
+        uint8_t frame[transports::kLinkMaxFrameSize];
+        const size_t frame_length = link_->receive(frame, sizeof(frame));
+        if (frame_length > 0) {
+            process_frame(frame, frame_length, *link_);
+        }
+    }
     // Presence indicator for TRT-cli `trt listen` (shared logic in core/services).
     if (hwid_monitor_.poll(context_)) {
         heartbeat_.send_now();  // report a changed HWID at once
     }
-    heartbeat_.poll(transport_, context_.info().board_id, context_.has_hwid(), context_.hwid());
+    heartbeat_.poll(transport_, context_.address(), context_.has_hwid(), context_.hwid());
 }
 
 void Stm32FrameRuntime::accept_byte(uint8_t value) {
@@ -106,28 +119,32 @@ void Stm32FrameRuntime::accept_byte(uint8_t value) {
         return;
     }
     if (frame_length_ == expected_length) {
-        process_frame();
+        process_frame(frame_buffer_, frame_length_, transport_);
         reset();
     }
 }
 
-void Stm32FrameRuntime::process_frame() {
-    const std::vector<uint8_t> raw(frame_buffer_, frame_buffer_ + frame_length_);
+void Stm32FrameRuntime::process_frame(const uint8_t* data, size_t length, transports::ITransport& reply_to) {
+    const std::vector<uint8_t> raw(data, data + length);
     const auto parsed = parser_.parse(raw);
     if (!parsed.ok) {
         core::dispatcher::CommandResult result;
         result.error = core::errors::ErrorCode::kInvalidFrame;
-        send_result(0, result);
+        send_result(0, result, reply_to);
         return;
     }
-    send_result(parsed.frame.seq_id, dispatcher_.dispatch(parsed.frame, context_));
+    if (&reply_to == &transport_) {
+        context_.chain().note_host_session();  // a host talks to this board: it is the chain master
+    }
+    send_result(parsed.frame.seq_id, dispatcher_.dispatch(parsed.frame, context_), reply_to);
 }
 
-void Stm32FrameRuntime::send_result(uint16_t sequence_id, const core::dispatcher::CommandResult& result) {
+void Stm32FrameRuntime::send_result(uint16_t sequence_id, const core::dispatcher::CommandResult& result,
+                                    transports::ITransport& reply_to) {
     core::protocol::Frame response;
     response.sync = core::protocol::kSyncWord;
     response.version = core::protocol::kProtocolWireVersion;
-    response.board_id = context_.info().board_id;
+    response.board_id = context_.address();  // the assigned address once this board is a slave
     response.seq_id = sequence_id;
     response.crc16 = 0;
 
@@ -141,7 +158,7 @@ void Stm32FrameRuntime::send_result(uint16_t sequence_id, const core::dispatcher
     }
 
     const auto encoded = encoder_.encode(response);
-    transport_.send(encoded.data(), encoded.size());
+    reply_to.send(encoded.data(), encoded.size());
 }
 
 void Stm32FrameRuntime::reset() { frame_length_ = 0; }

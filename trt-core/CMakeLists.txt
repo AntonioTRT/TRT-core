@@ -13,6 +13,8 @@ add_library(trt_core STATIC
     core/services/system_service.cpp
     core/services/heartbeat_service.cpp
     core/services/hwid_monitor.cpp
+    core/chain/chain_service.cpp
+    transports/i2c/i2c_link.cpp
     core/capabilities/capability_manager.cpp
     core/board/board_context.cpp
     core/board/board_info.cpp
@@ -39,3 +41,7 @@ target_link_libraries(trt_tests PRIVATE trt_simulator)
 
 enable_testing()
 add_test(NAME trt_protocol_simulator_tests COMMAND trt_tests)
+
+add_executable(trt_chain_tests tests/chain_tests.cpp)
+target_link_libraries(trt_chain_tests PRIVATE trt_core)
+add_test(NAME trt_chain_tests COMMAND trt_chain_tests)

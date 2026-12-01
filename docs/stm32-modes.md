@@ -68,7 +68,8 @@ is compiled. A mode file without a matching define in `mode_selector.h` fails to
 `Sources/modes/mode_*.c`.
 
 Rules: `mode_loop()` must not block for more than a few ms; do not touch SysTick, SYSCLK, USART2 or
-PA2/PA3 (TRT-Core owns them) or the HWID pins PB3, PB4, PB5, PB10; the TRT clock is only valid if
+PA2/PA3 (TRT-Core owns them), the HWID pins PB3, PB4, PB5, PB10, or I2C1 on PB8/PB9 (D15/D14, chain
+port; see `chaining.md`, or set `kChainEnabled = false` in the board profile); the TRT clock is only valid if
 the runtime is polled at least once per second.
 
 ## Build and flash

@@ -35,6 +35,17 @@ Read-only commands appended above the V0.1 mandatory set. They report informatio
 
 The other values a host may want are already served by the V0.1 commands: firmware version (FW_VERSION), hardware revision (BOARD_VERSION), build identifier (BUILD_ID), capabilities (CAPABILITIES), status (STATUS), and the INFO fields (board name, revision, firmware, protocol, serial placeholder, board family). Board ID is in every frame header. The transport is known to the host and is not a firmware query. Build date and build time are not available in TRT-Core and are not reported.
 
+## Chain Management (Phase 1)
+
+Range 0x0020-0x003F is reserved for chain and module management (TRT_CHAINING_SPEC_v0.1, section 18). Phase 1 uses two identifiers; see `chaining.md`. Runtimes without an I2C link answer NACK ERROR_UNSUPPORTED_COMMAND.
+
+| ID (hex) | Name | Direction | Payload / reply |
+|---|---|---|---|
+| 0x0020 | CHAIN_ASSIGN_ID | Master -> Slave (I2C link) | Request: 2 bytes, big-endian chained TRT address x02..x09 (e.g. 202; `addressing.md`). The slave answers with it as BOARD_ID from then on. ACK when taken; NACK ERROR_INVALID_ARGUMENT for any other address or when the receiver has a host session |
+| 0x0021 | CHAIN_TOPOLOGY | Host -> Board | DATA, read-only: role (1 byte: 0 STANDALONE, 1 MASTER, 2 SLAVE), transport (1 byte: 0 UART, 1 I2C), TRT address (2), parent address (2, 0 = none), then per occupied downstream port: port (1), assigned TRT address (2), the board's previous address (2) |
+
+BOARD_ID 0xFFFF (reserved for broadcast) addresses "whichever board is on this link": the master's discovery PING uses it before the slave has an address. It never appears at the CLI.
+
 ## Response and Event Identifiers
 
 | ID (hex) | Name | Direction | Notes |

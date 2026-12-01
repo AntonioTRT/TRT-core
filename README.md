@@ -40,6 +40,8 @@ Workflow on the host: `trt discover` -> `trt boards` (shows `HWID 0010 / 0010  M
 - [docs/stm32-modes.md](docs/stm32-modes.md) - STM32 project layout, build and flash
 - [docs/platform-status.md](docs/platform-status.md) - per-platform status, shared commands
 - [docs/command-identifiers.md](docs/command-identifiers.md), [docs/protocol-v0.1-wire-format.md](docs/protocol-v0.1-wire-format.md) - protocol
+- [docs/addressing.md](docs/addressing.md) - TRT address model (frozen: x01 standalone, x02-x09 chained), runtime role and transport
+- [docs/chaining.md](docs/chaining.md) - board chaining over I2C: Phase 1 status (discovery, address assignment)
 - [docs/release-1.0-readiness.md](docs/release-1.0-readiness.md) - milestone evidence, reservations, next phase
 
 Onboarding documentation (Spanish) and the system deliverables (requirements, architecture, HWDD,

@@ -7,6 +7,7 @@
 #endif
 
 #include "core/board/board_info.h"
+#include "core/board/chain_state.h"
 #include "core/capabilities/capability_manager.h"
 #include "transports/transport.h"
 
@@ -49,6 +50,27 @@ class BoardContext {
     void set_hwid(uint16_t hwid);
     bool has_hwid() const;
     uint16_t hwid() const;
+
+    // Chaining state: host session, assigned address, downstream boards. See chain_state.h.
+    ChainState& chain() { return chain_; }
+    const ChainState& chain() const { return chain_; }
+
+    // The TRT address this board answers with (BOARD_ID of replies and heartbeats): the address its
+    // master assigned, otherwise the static one from the board profile.
+    uint16_t address() const {
+        return chain_.assigned_address() != 0 ? chain_.assigned_address() : info_.board_id;
+    }
+
+    // Address, role, transport and parent in one place (future `trt board info`, discovery, routing).
+    NodeRuntime node() const {
+        NodeRuntime node;
+        node.address = address();
+        node.role = chain_.role();
+        node.transport = chain_.transport();
+        node.parent = chain_.parent();
+        return node;
+    }
+
     capabilities::CapabilityManager& capabilities();
     const capabilities::CapabilityManager& capabilities() const;
 #if TRT_HAS_STL
@@ -76,6 +98,7 @@ class BoardContext {
     UptimeClock uptime_clock_ = nullptr;
     bool has_hwid_ = false;
     uint16_t hwid_ = 0;
+    ChainState chain_;
 #if TRT_HAS_STL
     capabilities::CapabilityManager capability_manager_;
     std::shared_ptr<transports::ITransport> transport_;

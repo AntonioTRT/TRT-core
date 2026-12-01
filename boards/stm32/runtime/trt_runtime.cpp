@@ -4,13 +4,16 @@
 
 #include "core/board/board_context.h"
 #include "core/capabilities/capabilities.h"
+#include "core/chain/chain_service.h"
 #include "core/dispatcher/command_dispatcher.h"
 #include "core/dispatcher/command_registry.h"
 #include "core/services/system_service.h"
 #include "modules/module_manager.h"
 #include "stm32_board_profile.h"
 #include "stm32_frame_runtime.h"
+#include "stm32_i2c.h"
 #include "stm32_uart_transport.h"
+#include "transports/i2c/i2c_link.h"
 
 namespace {
 
@@ -34,7 +37,8 @@ class Runtime {
                    trt::core::capabilities::CapabilityManager{},
                    transport_,
                    trt::modules::ModuleManager{}),
-          frame_runtime_(*transport_, dispatcher_, context_) {}
+          frame_runtime_(*transport_, dispatcher_, context_),
+          chain_master_(trt::stm32::now_ms) {}
 
     void setup() {
         context_.capabilities().register_capability(trt::core::capabilities::Capability::kSystem);
@@ -47,16 +51,50 @@ class Runtime {
             frame_runtime_.set_hwid_reader(g_hwid_reader);
         }
         transport_->connect();
+        if (trt_profile::kChainEnabled) {
+            setup_chain();
+        }
     }
 
-    void poll() { frame_runtime_.poll(); }
+    void poll() {
+        frame_runtime_.poll();
+        if (trt_profile::kChainEnabled && context_.chain().host_session()) {
+            if (link_listening_) {
+                // Host session seen: stop listening for a master; master port 1 (role MASTER once a
+                // board is assigned there, STANDALONE until then).
+                frame_runtime_.set_link(nullptr);
+                i2c_.disable_target();
+                link_.disconnect();
+                link_listening_ = false;
+            }
+            if (!frame_runtime_.receiving()) {
+                chain_master_.poll(context_);
+            }
+        }
+    }
 
    private:
+    // Chaining, Phase 1: until a host frame arrives the board (STANDALONE) listens as I2C target at the
+    // link address for a master's discovery PING and CHAIN_ASSIGN_ID (then it is a SLAVE).
+    void setup_chain() {
+        trt::core::chain::register_chain_commands(registry_);
+        i2c_.begin();  // after transport_->connect(): the system clock is HSI16
+        link_.connect();
+        i2c_.enable_target(link_, trt::core::board::kChainLinkAddress);
+        frame_runtime_.set_link(&link_);
+        link_listening_ = true;
+        chain_master_.add_port(1, i2c_);
+    }
+
     std::shared_ptr<trt::stm32::Stm32UartTransport> transport_;
     trt::core::dispatcher::CommandRegistry registry_;
     trt::core::dispatcher::CommandDispatcher dispatcher_;
     trt::core::board::BoardContext context_;
     trt::stm32::Stm32FrameRuntime frame_runtime_;
+    trt::stm32::Stm32I2c1 i2c_;
+    trt::transports::I2cLinkTarget link_;
+    trt::core::chain::ChainMaster chain_master_;
+    bool link_listening_ = false;
 };
 
 Runtime& runtime() {

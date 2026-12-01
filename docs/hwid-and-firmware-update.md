@@ -20,7 +20,8 @@ integration but still needs a board build and hardware validation; ESP32 is not 
 | Example | `101`, `201`, `301` | `NUCLEO-L073RZ`, TRT Carrier RevA (future) | `0010` (= 2) | `mode_0002_analog` (ID 2, expects HWID 2) |
 
 - **Board Address** is only how TRT talks to the board. It is not a hardware identifier and is the
-  same in every mode image (201 on the STM32 carrier).
+  same in every mode image (201 on the STM32 carrier). Standalone boards use x01; boards chained behind
+  master x01 get x02-x09 (`addressing.md`).
 - **Board ID** will identify the carrier board itself. Until it exists, the carrier is described by
   the INFO name, family and revision.
 - **HWID** is what the connected hardware *is*. The firmware reads it; flashing cannot change it.
@@ -93,15 +94,15 @@ Every board view shows the same fields with the same words:
 
 ```text
 Connected Boards
-Addr  Name           Firmware       Mode              HWID         Status
-201   am-modulation  0.1.0 #000001  mode_0002_analog  0010 / 0010  MATCH
+Addr  Transport  Name           Firmware       Mode              HWID         Status
+201   COM9       am-modulation  0.1.0 #000001  mode_0002_analog  0010 / 0010  MATCH
 HWID: read from hardware / expected by the installed mode
 ```
 
 ```text
 Connected Boards
-Addr  Name           Firmware       Mode            HWID         Status
-201   am-modulation  0.1.0 #000001  mode_0000_base  0010 / 0000  MISMATCH
+Addr  Transport  Name           Firmware       Mode            HWID         Status
+201   COM9       am-modulation  0.1.0 #000001  mode_0000_base  0010 / 0000  MISMATCH
 HWID: read from hardware / expected by the installed mode
   Board 201: update required. Run trt board update 201
 ```

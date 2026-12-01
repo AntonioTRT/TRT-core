@@ -14,6 +14,9 @@
 namespace trt {
 namespace stm32 {
 
+// Millisecond clock shared by the heartbeat, the HWID monitor, UPTIME and the chain master.
+uint32_t now_ms();
+
 // Transport-agnostic byte-to-frame assembly/dispatch/response loop, mirroring
 // boards/arduino/runtime/arduino_frame_runtime.h.
 class Stm32FrameRuntime {
@@ -29,13 +32,22 @@ class Stm32FrameRuntime {
     // Re-read the HWID while running (one raw sample of the ID lines; pins set up at boot).
     void set_hwid_reader(core::services::HwidMonitor::Reader reader);
 
+    // Chaining (Phase 1): a second frame source, the TRT I2C link to the upstream master. Its frames go
+    // through the same parser and dispatcher and are answered on the link. No heartbeat on the link.
+    void set_link(transports::ITransport* link);
+
+    // True while a host frame is partly received (the chain master then leaves the I2C bus alone).
+    bool receiving() const { return frame_length_ > 0; }
+
    private:
     void accept_byte(uint8_t value);
-    void process_frame();
-    void send_result(uint16_t sequence_id, const core::dispatcher::CommandResult& result);
+    void process_frame(const uint8_t* data, size_t length, transports::ITransport& reply_to);
+    void send_result(uint16_t sequence_id, const core::dispatcher::CommandResult& result,
+                     transports::ITransport& reply_to);
     void reset();
 
     transports::ITransport& transport_;
+    transports::ITransport* link_ = nullptr;
     core::dispatcher::CommandDispatcher& dispatcher_;
     core::board::BoardContext& context_;
     core::protocol::ProtocolParser parser_;

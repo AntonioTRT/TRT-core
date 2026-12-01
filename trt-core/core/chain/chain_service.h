@@ -1,0 +1,105 @@
+#pragma once
+
+#include <stdint.h>
+
+#include "core/config/features.h"
+
+#if TRT_HAS_STL
+
+#include <vector>
+
+#include "core/board/board_context.h"
+#include "core/dispatcher/command_registry.h"
+#include "core/protocol/encoder.h"
+#include "core/protocol/parser.h"
+#include "interfaces/i2c.h"
+
+// Board chaining, Phase 1 (TRT_CHAINING_SPEC_v0.1): discovery and node-address assignment.
+//
+//   master (host session)                    slave (STANDALONE, I2C target at 0x10)
+//   PING, BOARD_ID 0xFFFF      -- TX_FRAME -->  dispatched like any frame
+//                              <-- RX_FRAME --  ACK (header carries the slave's static BOARD_ID)
+//   CHAIN_ASSIGN_ID 202        -- TX_FRAME -->  role SLAVE, TRT address 202 kept in RAM
+//                              <-- RX_FRAME --  ACK (BOARD_ID 202 from now on)
+//
+// Only TRT V0.1 frames and the existing dispatcher are used: no second protocol, no separate handlers.
+// The same PING, repeated every period, is the presence check of an assigned slave (three misses free
+// the port, so a re-plugged board is assigned again). Not in Phase 1: routing host commands to slaves,
+// forwarding events, firmware update over the chain, CRC, multi-hop.
+
+namespace trt {
+namespace core {
+namespace chain {
+
+constexpr uint32_t kChainDiscoveryIntervalMs = 1000;
+constexpr uint32_t kChainReplyTimeoutMs = 100;  // per hop, spec section 14.1
+constexpr uint32_t kChainStatusPollMs = 5;      // LINK_STATUS polling while a reply is awaited
+constexpr uint8_t kChainMaxMisses = 3;          // spec section 16: unreachable after 3 failures
+
+// Controller side of one TRT I2C link (spec section 14.1), over the platform's II2c.
+class I2cLinkMaster {
+   public:
+    explicit I2cLinkMaster(interfaces::II2c& bus, uint8_t address);
+    bool write_frame(const std::vector<uint8_t>& frame);  // false: no target (NACK) or bus error
+    int pending_length();                                  // LINK_STATUS; -1 on bus error
+    bool read_frame(size_t length, std::vector<uint8_t>& frame);
+
+   private:
+    bool select(uint8_t reg);
+    interfaces::II2c& bus_;
+    uint8_t address_;
+};
+
+// Master side: discovers and assigns the board on each downstream port. Call poll() from the main loop;
+// it does nothing until the host talks to this board (host session). The board's role is STANDALONE
+// while nothing is assigned and MASTER once a board is. Each poll performs at most one short I2C step.
+class ChainMaster {
+   public:
+    using Clock = uint32_t (*)();
+
+    explicit ChainMaster(Clock now_ms, uint32_t interval_ms = kChainDiscoveryIntervalMs);
+
+    // Downstream port 1..kMaxDownstreamPorts; its board gets TRT address master + port (201 -> 202).
+    // Phase 1 platforms register one port.
+    void add_port(uint8_t port, interfaces::II2c& bus);
+
+    // Returns true when the downstream topology changed (node assigned or lost).
+    bool poll(board::BoardContext& context);
+
+   private:
+    enum class Step : uint8_t { kIdle, kAwaitPing, kAwaitAssign };
+    struct Port {
+        uint8_t number = 0;
+        interfaces::II2c* bus = nullptr;
+        Step step = Step::kIdle;
+        uint32_t last_ping_ms = 0;
+        uint32_t deadline_ms = 0;
+        uint32_t last_status_ms = 0;
+        uint16_t seq = 0;
+        uint16_t reply_board_id = 0;
+        uint8_t misses = 0;
+        bool started = false;
+    };
+
+    bool poll_port(Port& port, board::BoardContext& context, uint32_t now);
+    bool send(Port& port, uint16_t board_id, uint16_t command, const std::vector<uint8_t>& payload, uint32_t now);
+    int take_reply(Port& port, uint32_t now, protocol::Frame& reply);  // 1 reply, 0 waiting, -1 failed
+    bool fail(Port& port, board::BoardContext& context);
+
+    Clock now_ms_;
+    uint32_t interval_ms_;
+    Port ports_[board::kMaxDownstreamPorts]{};
+    uint8_t port_count_ = 0;
+    protocol::ProtocolEncoder encoder_;
+    protocol::ProtocolParser parser_;
+};
+
+// CHAIN_ASSIGN_ID (0x0020, received by a slave over its I2C link) and CHAIN_TOPOLOGY (0x0021, read-only
+// host query). Registered only by runtimes with an I2C link.
+void register_chain_commands(dispatcher::CommandRegistry& registry);
+
+}  // namespace chain
+}  // namespace core
+}  // namespace trt
+
+#endif  // TRT_HAS_STL

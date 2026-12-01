@@ -9,7 +9,8 @@ namespace stm32 {
 // direct register writes to match this project's HAL-free style. Bring-up
 // (clock switch to HSI16, GPIO alternate-function muxing, USART2 config) is
 // intentionally minimal and exists only to make the UART physically usable;
-// it does not register a GPIO capability or expose GPIO to the protocol.
+// it does not register a GPIO capability or expose GPIO to the protocol. Reception is interrupt
+// driven (USART2_IRQHandler fills a ring buffer), so a busy main loop no longer drops bytes.
 class Stm32UartTransport final : public transports::ITransport {
    public:
     explicit Stm32UartTransport(unsigned long baud_rate);
