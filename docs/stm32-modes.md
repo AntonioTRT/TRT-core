@@ -114,3 +114,23 @@ pulled ~140 KB of iostream/locale code and overflowed flash.
 - Address and identity come from `boards/stm32/runtime/stm32_board_profile.h` (address 201,
   `am-modulation`). Every image reports firmware 0.1.0 and BUILD_ID 000001. A carrier Board ID is not
   implemented yet.
+
+## Second board: NUCLEO-L476RG
+
+Besides the reference NUCLEO-L073RZ, the same `am modulation` project builds for the NUCLEO-L476RG
+(Cortex-M4, soft float, HSI16 at 16 MHz like the L073RZ). Only these two boards are supported.
+
+```
+trt build stm32 mode_0000_base --board nucleo-l476rg
+trt flash stm32 --board nucleo-l476rg        # or just: trt flash stm32  (board read from the ST-LINK DEV_ID)
+```
+
+- CMake: `-DTRT_BOARD=nucleo-l476rg` (default `nucleo-l073rz`) selects the startup file, linker script
+  (`STM32L476RGTX_FLASH.ld`, 1 MB / 96 KB SRAM1), CPU flags and the `TRT_BOARD_L476RG` define.
+- `boards/stm32/runtime/stm32_soc.h` holds every L073/L476 difference: RCC register addresses, GPIO base
+  addresses, USART2 alternate function (AF4 -> AF7), NVIC IRQ numbers (USART2 28 -> 38, I2C1 23 -> 31 as `I2C1_EV`).
+- Pins are unchanged: USART2 on PA2/PA3 (ST-LINK VCP), I2C1 on PB8/PB9, HWID on PB3/PB5/PB4/PB10.
+- Build/artifact folders of the L476RG are `build/nucleo-l476rg/<mode>` and `artifacts/nucleo-l476rg/<mode>`;
+  the L073RZ paths are unchanged.
+- Not covered: `trt board update` (always builds for the L073RZ), the CubeIDE `.cproject`, other modes' pins
+  (only `mode_0000_base` is in scope).

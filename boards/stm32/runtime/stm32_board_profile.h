@@ -11,7 +11,11 @@ constexpr uint32_t kBuildId = 1;
 constexpr unsigned long kSerialBaud = 115200UL;
 constexpr char kBoardName[] = "am-modulation";
 constexpr char kBoardType[] = "STM32";
+#if defined(TRT_BOARD_L476RG)
+constexpr char kBoardRevision[] = "STM32L476RG";
+#else
 constexpr char kBoardRevision[] = "STM32L073RZ";
+#endif
 constexpr char kFirmwareVersion[] = "0.1.0";
 // Chaining, Phase 1: I2C1 on PB8 (SCL, D15) / PB9 (SDA, D14) is chain port 1. Set false if a mode
 // needs those pins; the board then never joins a chain.

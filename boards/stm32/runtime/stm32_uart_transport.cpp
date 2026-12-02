@@ -2,27 +2,28 @@
 
 #include <stdint.h>
 
-// Register addresses/bit positions below are for STM32L073RZ (RM0367).
-// Verify against the reference manual before flashing to new hardware.
+#include "stm32_soc.h"
+
+// Clock/GPIO/NVIC addresses come from stm32_soc.h (STM32L073RZ, RM0367, or STM32L476RG, RM0351).
 
 // RCC
-#define RCC_CR        (*(volatile uint32_t *)(0x40021000U + 0x00U))
-#define RCC_CFGR      (*(volatile uint32_t *)(0x40021000U + 0x0CU))
-#define RCC_IOPENR    (*(volatile uint32_t *)(0x40021000U + 0x2CU))
-#define RCC_APB1ENR   (*(volatile uint32_t *)(0x40021000U + 0x38U))
+#define RCC_CR        (*(volatile uint32_t *)TRT_RCC_CR_ADDR)
+#define RCC_CFGR      (*(volatile uint32_t *)TRT_RCC_CFGR_ADDR)
+#define RCC_IOPENR    (*(volatile uint32_t *)TRT_RCC_GPIO_EN_ADDR)
+#define RCC_APB1ENR   (*(volatile uint32_t *)TRT_RCC_APB1_EN_ADDR)
 
-#define RCC_CR_HSI16ON        (1U << 0)
-#define RCC_CR_HSI16RDY       (1U << 2)
+#define RCC_CR_HSI16ON        TRT_RCC_CR_HSION
+#define RCC_CR_HSI16RDY       TRT_RCC_CR_HSIRDY
 #define RCC_CFGR_SW_MASK      (0x3U)
 #define RCC_CFGR_SW_HSI16     (0x1U)
 #define RCC_CFGR_SWS_MASK     (0x3U << 2)
 #define RCC_CFGR_SWS_HSI16    (0x1U << 2)
-#define RCC_IOPENR_GPIOAEN    (1U << 0)
-#define RCC_APB1ENR_USART2EN  (1U << 17)
+#define RCC_IOPENR_GPIOAEN    TRT_RCC_GPIOAEN
+#define RCC_APB1ENR_USART2EN  TRT_RCC_USART2EN
 
-// GPIOA (PA2 = USART2_TX, PA3 = USART2_RX, alternate function AF4)
-#define GPIOA_MODER   (*(volatile uint32_t *)(0x50000000U + 0x00U))
-#define GPIOA_AFRL    (*(volatile uint32_t *)(0x50000000U + 0x20U))
+// GPIOA (PA2 = USART2_TX, PA3 = USART2_RX, alternate function TRT_USART2_AF)
+#define GPIOA_MODER   (*(volatile uint32_t *)(TRT_GPIOA_BASE + 0x00U))
+#define GPIOA_AFRL    (*(volatile uint32_t *)(TRT_GPIOA_BASE + 0x20U))
 
 // USART2
 #define USART2_CR1    (*(volatile uint32_t *)(0x40004400U + 0x00U))
@@ -44,9 +45,7 @@
 
 #define HSI16_FREQUENCY_HZ (16000000U)
 
-#define NVIC_ISER     (*(volatile uint32_t *)(0xE000E100U))
-#define NVIC_ICER     (*(volatile uint32_t *)(0xE000E180U))
-#define USART2_IRQ    (28U)
+#define USART2_IRQ    TRT_USART2_IRQ
 
 namespace {
 
@@ -95,25 +94,25 @@ bool Stm32UartTransport::connect() {
     RCC_IOPENR |= RCC_IOPENR_GPIOAEN;
     RCC_APB1ENR |= RCC_APB1ENR_USART2EN;
 
-    // PA2/PA3 -> alternate function mode, AF4 (USART2).
+    // PA2/PA3 -> alternate function mode, USART2 (AF4 on the L073RZ, AF7 on the L476RG).
     GPIOA_MODER = (GPIOA_MODER & ~(0x3U << (2U * 2U))) | (0x2U << (2U * 2U));
     GPIOA_MODER = (GPIOA_MODER & ~(0x3U << (3U * 2U))) | (0x2U << (3U * 2U));
-    GPIOA_AFRL = (GPIOA_AFRL & ~(0xFU << (2U * 4U))) | (0x4U << (2U * 4U));
-    GPIOA_AFRL = (GPIOA_AFRL & ~(0xFU << (3U * 4U))) | (0x4U << (3U * 4U));
+    GPIOA_AFRL = (GPIOA_AFRL & ~(0xFU << (2U * 4U))) | (TRT_USART2_AF << (2U * 4U));
+    GPIOA_AFRL = (GPIOA_AFRL & ~(0xFU << (3U * 4U))) | (TRT_USART2_AF << (3U * 4U));
 
     // 8N1, x16 oversampling (reset default), no hardware flow control.
     USART2_BRR = HSI16_FREQUENCY_HZ / static_cast<uint32_t>(baud_rate_);
     g_rx_head = 0;
     g_rx_tail = 0;
     USART2_CR1 = USART_CR1_UE | USART_CR1_RE | USART_CR1_TE | USART_CR1_RXNEIE;
-    NVIC_ISER = (1U << USART2_IRQ);
+    TRT_NVIC_ISER(USART2_IRQ) = TRT_NVIC_BIT(USART2_IRQ);
 
     connected_ = true;
     return true;
 }
 
 void Stm32UartTransport::disconnect() {
-    NVIC_ICER = (1U << USART2_IRQ);
+    TRT_NVIC_ICER(USART2_IRQ) = TRT_NVIC_BIT(USART2_IRQ);
     USART2_CR1 = 0;
     connected_ = false;
 }

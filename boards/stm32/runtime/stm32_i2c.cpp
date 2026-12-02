@@ -2,22 +2,24 @@
 
 #include <stdint.h>
 
-// Register addresses/bit positions below are for STM32L073RZ (RM0367).
+#include "stm32_soc.h"
 
-#define RCC_IOPENR    (*(volatile uint32_t *)(0x40021000U + 0x2CU))
-#define RCC_APB1ENR   (*(volatile uint32_t *)(0x40021000U + 0x38U))
-#define RCC_CCIPR     (*(volatile uint32_t *)(0x40021000U + 0x4CU))
-#define RCC_IOPENR_GPIOBEN   (1U << 1)
-#define RCC_APB1ENR_I2C1EN   (1U << 21)
+// Clock/GPIO/NVIC addresses come from stm32_soc.h (STM32L073RZ, RM0367, or STM32L476RG, RM0351).
+
+#define RCC_IOPENR    (*(volatile uint32_t *)TRT_RCC_GPIO_EN_ADDR)
+#define RCC_APB1ENR   (*(volatile uint32_t *)TRT_RCC_APB1_EN_ADDR)
+#define RCC_CCIPR     (*(volatile uint32_t *)TRT_RCC_CCIPR_ADDR)
+#define RCC_IOPENR_GPIOBEN   TRT_RCC_GPIOBEN
+#define RCC_APB1ENR_I2C1EN   TRT_RCC_I2C1EN
 #define RCC_CCIPR_I2C1SEL_MASK  (0x3U << 12)
 #define RCC_CCIPR_I2C1SEL_HSI16 (0x2U << 12)
 
 // GPIOB: PB8 = I2C1_SCL, PB9 = I2C1_SDA (AF4)
-#define GPIOB_MODER   (*(volatile uint32_t *)(0x50000400U + 0x00U))
-#define GPIOB_OTYPER  (*(volatile uint32_t *)(0x50000400U + 0x04U))
-#define GPIOB_OSPEEDR (*(volatile uint32_t *)(0x50000400U + 0x08U))
-#define GPIOB_PUPDR   (*(volatile uint32_t *)(0x50000400U + 0x0CU))
-#define GPIOB_AFRH    (*(volatile uint32_t *)(0x50000400U + 0x24U))
+#define GPIOB_MODER   (*(volatile uint32_t *)(TRT_GPIOB_BASE + 0x00U))
+#define GPIOB_OTYPER  (*(volatile uint32_t *)(TRT_GPIOB_BASE + 0x04U))
+#define GPIOB_OSPEEDR (*(volatile uint32_t *)(TRT_GPIOB_BASE + 0x08U))
+#define GPIOB_PUPDR   (*(volatile uint32_t *)(TRT_GPIOB_BASE + 0x0CU))
+#define GPIOB_AFRH    (*(volatile uint32_t *)(TRT_GPIOB_BASE + 0x24U))
 
 #define I2C1_CR1      (*(volatile uint32_t *)(0x40005400U + 0x00U))
 #define I2C1_CR2      (*(volatile uint32_t *)(0x40005400U + 0x04U))
@@ -54,9 +56,7 @@
 // 100 kHz from a 16 MHz I2CCLK (RM0367 timing example): PRESC 3, SCLDEL 4, SDADEL 2, SCLH 0x0F, SCLL 0x13.
 #define I2C_TIMING_100KHZ_16MHZ (0x30420F13U)
 
-#define NVIC_ISER     (*(volatile uint32_t *)(0xE000E100U))
-#define NVIC_ICER     (*(volatile uint32_t *)(0xE000E180U))
-#define I2C1_IRQ      (23U)
+#define I2C1_IRQ      TRT_I2C1_IRQ
 
 namespace {
 
@@ -112,7 +112,7 @@ bool start(uint8_t address, std::size_t length, bool read) {
 
 }  // namespace
 
-extern "C" void I2C1_IRQHandler(void) {
+extern "C" void TRT_I2C1_IRQ_HANDLER(void) {
     trt::transports::I2cLinkTarget* const link = g_target;
     const uint32_t isr = I2C1_ISR;
     if (link == nullptr) {
@@ -201,11 +201,11 @@ void Stm32I2c1::enable_target(transports::I2cLinkTarget& link, uint8_t address) 
     I2C1_OAR1 = 0;
     I2C1_OAR1 = I2C_OAR1_OA1EN | (static_cast<uint32_t>(address) << 1U);
     I2C1_CR1 |= I2C_CR1_TARGET_IRQS;
-    NVIC_ISER = (1U << I2C1_IRQ);
+    TRT_NVIC_ISER(I2C1_IRQ) = TRT_NVIC_BIT(I2C1_IRQ);
 }
 
 void Stm32I2c1::disable_target() {
-    NVIC_ICER = (1U << I2C1_IRQ);
+    TRT_NVIC_ICER(I2C1_IRQ) = TRT_NVIC_BIT(I2C1_IRQ);
     I2C1_CR1 &= ~I2C_CR1_TARGET_IRQS;
     I2C1_OAR1 = 0;
     g_target = nullptr;

@@ -1,9 +1,10 @@
 #include "hwid.h"
+#include "stm32_soc.h"  // GPIO clock register and GPIOB base of the selected board
 
-#define RCC_IOPENR    (*(volatile uint32_t *)(0x4002102C))
-#define GPIOB_MODER   (*(volatile uint32_t *)(0x50000400))
-#define GPIOB_PUPDR   (*(volatile uint32_t *)(0x5000040C))
-#define GPIOB_IDR     (*(volatile uint32_t *)(0x50000410))
+#define RCC_IOPENR    (*(volatile uint32_t *)TRT_RCC_GPIO_EN_ADDR)
+#define GPIOB_MODER   (*(volatile uint32_t *)(TRT_GPIOB_BASE + 0x00U))
+#define GPIOB_PUPDR   (*(volatile uint32_t *)(TRT_GPIOB_BASE + 0x0CU))
+#define GPIOB_IDR     (*(volatile uint32_t *)(TRT_GPIOB_BASE + 0x10U))
 
 // Pin of each HWID bit, in bit order: D3 = PB3, D4 = PB5, D5 = PB4, D6 = PB10.
 static const uint8_t hwid_pins[] = {3U, 5U, 4U, 10U};
@@ -35,7 +36,7 @@ static uint16_t sample(void)
 
 uint16_t hwid_read(void)
 {
-    RCC_IOPENR |= (1U << 1);  // GPIOB clock
+    RCC_IOPENR |= TRT_RCC_GPIOBEN;  // GPIOB clock
     for (uint32_t bit = 0; bit < HWID_BITS; ++bit)
     {
         const uint32_t shift = 2U * hwid_pins[bit];

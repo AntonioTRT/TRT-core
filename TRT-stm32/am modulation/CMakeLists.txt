@@ -38,11 +38,30 @@ set (MFLOAT_ABI_MIX                   "-mfloat-abi=softfp")
 ###################### VARIABLES ######################################
 set (PROJECT_NAME             "trt01")
 set (PROJECT_TYPE             "exe")
+# Target board (used by `trt build stm32 --board`). Default: the NUCLEO-L073RZ reference, so the CubeIDE
+# workflow is unchanged. Only these two boards are supported.
+set (TRT_BOARD "nucleo-l073rz" CACHE STRING "Board: nucleo-l073rz | nucleo-l476rg")
+if (TRT_BOARD STREQUAL "nucleo-l073rz")
+	set (BOARD_MCPU      "-mcpu=Cortex-M0plus")
+	set (BOARD_FLOAT_ABI "")
+	set (BOARD_STARTUP   "Startup/startup_stm32l073rztx.s")
+	set (BOARD_LD        "STM32L073RZTX_FLASH.ld")
+elseif (TRT_BOARD STREQUAL "nucleo-l476rg")
+	# Cortex-M4F used without its FPU (soft float): TRT does no floating point, and the FPU would need enabling.
+	set (BOARD_MCPU      "-mcpu=cortex-m4")
+	set (BOARD_FLOAT_ABI "-mfloat-abi=soft")
+	set (BOARD_STARTUP   "Startup/startup_stm32l476rgtx.s")
+	set (BOARD_LD        "STM32L476RGTX_FLASH.ld")
+	set (BOARD_DEFINES   "TRT_BOARD_L476RG")
+else()
+	message (FATAL_ERROR "Unsupported TRT_BOARD '${TRT_BOARD}' (nucleo-l073rz | nucleo-l476rg)")
+endif()
+
 # Relative to the build directory (the linker runs there), so it resolves from CubeIDE's Debug/
 # and from the CLI's build/<app>/ alike, and contains no space from "am modulation".
-file (RELATIVE_PATH LINKER_SCRIPT "${CMAKE_BINARY_DIR}" "${CMAKE_CURRENT_SOURCE_DIR}/STM32L073RZTX_FLASH.ld")
-set (MCPU                     "-mcpu=Cortex-M0plus")
-set (MFLOAT_ABI               "")
+file (RELATIVE_PATH LINKER_SCRIPT "${CMAKE_BINARY_DIR}" "${CMAKE_CURRENT_SOURCE_DIR}/${BOARD_LD}")
+set (MCPU                     "${BOARD_MCPU}")
+set (MFLOAT_ABI               "${BOARD_FLOAT_ABI}")
 set (RUNTIME_LIBRARY          "--specs=nano.specs")
 set (RUNTIME_LIBRARY_SYSCALLS "--specs=nosys.specs")
 
@@ -63,7 +82,7 @@ file (GLOB PROJECT_SOURCES_TRT_STM32_CPP CONFIGURE_DEPENDS "${TRT_STM32_DIR}/*.c
 
 set (PROJECT_SOURCES
 	# Sources/**/*.c is discovered automatically; add new modes under Sources/modes/, no edits needed here.
-	Startup/startup_stm32l073rztx.s
+	${BOARD_STARTUP}
 	${PROJECT_SOURCES_C}
 	${PROJECT_SOURCES_TRT_CORE_CPP}
 	${PROJECT_SOURCES_TRT_MODULES_CPP}
@@ -73,6 +92,7 @@ set (PROJECT_SOURCES
 
 set (PROJECT_DEFINES
 	# LIST COMPILER DEFINITIONS HERE
+	${BOARD_DEFINES}
 
     )
 
