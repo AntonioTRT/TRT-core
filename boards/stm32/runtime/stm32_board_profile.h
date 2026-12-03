@@ -20,7 +20,7 @@ constexpr char kFirmwareVersion[] = "0.1.0";
 // Chaining, Phase 1: I2C1 on PB8 (SCL, D15) / PB9 (SDA, D14) is chain port 1. Set false if a mode
 // needs those pins; the board then never joins a chain.
 constexpr bool kChainEnabled = true;
-// Chaining diagnostics: report every frame on the I2C link to the host as a CHAIN_LINK event (0x9002),
+// Chaining diagnostics: report every frame on the I2C link to the host as a CHAIN_LINK event (0x9004),
 // shown by `trt listen-verbose`. Up to about two 22-byte events per second per board.
 constexpr bool kChainLinkEvents = true;
 }  // namespace trt_profile

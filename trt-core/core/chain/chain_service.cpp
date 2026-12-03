@@ -113,17 +113,25 @@ bool ChainMaster::poll_port(Port& port, board::BoardContext& context, uint32_t n
 
     if (port.step == Step::kAwaitPing) {
         port.misses = 0;
+        bool changed = false;
         if (node.address != 0) {
-            port.step = Step::kIdle;  // assigned node still present
-            return false;
+            if (reply.board_id == node.address) {
+                port.step = Step::kIdle;  // assigned node still present
+                return false;
+            }
+            // Another address answered: the slave restarted (its address is kept in RAM only) or was
+            // swapped. Free the port and assign the address again right away.
+            context.chain().clear_downstream(port.number);
+            changed = true;
         }
         port.reply_board_id = reply.board_id;  // the slave's own address before assignment
         const std::vector<uint8_t> payload{static_cast<uint8_t>(address >> 8U), static_cast<uint8_t>(address & 0xFFU)};
         if (!send(port, protocol::kBroadcastBoardId, static_cast<uint16_t>(CommandId::kChainAssignId), payload, now)) {
-            return fail(port, context);
+            port.step = Step::kIdle;
+            return changed;
         }
         port.step = Step::kAwaitAssign;
-        return false;
+        return changed;
     }
 
     // Step::kAwaitAssign: an ACK means the slave took the address.
@@ -133,6 +141,61 @@ bool ChainMaster::poll_port(Port& port, board::BoardContext& context, uint32_t n
     }
     context.chain().set_downstream(port.number, address, port.reply_board_id);
     return true;
+}
+
+ChainMaster::ForwardResult ChainMaster::forward(board::BoardContext& context, const protocol::Frame& request,
+                                                const uint8_t* raw, size_t length, std::vector<uint8_t>& reply) {
+    Port* port = nullptr;
+    for (uint8_t index = 0; index < port_count_; ++index) {
+        if (context.chain().downstream(ports_[index].number).address == request.board_id) {
+            port = &ports_[index];
+        }
+    }
+    if (port == nullptr || request.board_id == 0) {
+        return ForwardResult::kNoRoute;
+    }
+    // A presence exchange in progress is abandoned (its reply is skipped by SEQ_ID); the PING repeats
+    // next period. Nothing else uses the bus meanwhile: this call blocks the main loop.
+    port->step = Step::kIdle;
+    I2cLinkMaster link(*port->bus, board::kChainLinkAddress);
+    if (!link.write_frame(std::vector<uint8_t>(raw, raw + length))) {
+        report(*port, kLinkSent, kLinkNoAck, request.board_id, request.command);
+        return ForwardResult::kNoAck;
+    }
+    report(*port, kLinkSent, kLinkOk, request.board_id, request.command);
+
+    const uint32_t start = now_ms_();
+    while (static_cast<uint32_t>(now_ms_() - start) <= kChainReplyTimeoutMs) {
+        const uint32_t wait_from = now_ms_();
+        while (static_cast<uint32_t>(now_ms_() - wait_from) < kChainStatusPollMs) {
+        }
+        const int pending = link.pending_length();
+        if (pending < 0) {
+            report(*port, kLinkReceived, kLinkNoAck, request.board_id, request.command);
+            return ForwardResult::kNoAck;
+        }
+        if (pending == 0) {
+            continue;
+        }
+        std::vector<uint8_t> data;
+        if (!link.read_frame(static_cast<size_t>(pending), data)) {
+            report(*port, kLinkReceived, kLinkNoAck, request.board_id, request.command);
+            return ForwardResult::kNoAck;
+        }
+        const protocol::ParseResult parsed = parser_.parse(data);
+        if (!parsed.ok) {
+            report(*port, kLinkReceived, kLinkBadFrame, 0, 0);
+            continue;
+        }
+        if (parsed.frame.seq_id != request.seq_id) {
+            continue;  // a late reply to an earlier PING
+        }
+        report(*port, kLinkReceived, kLinkOk, parsed.frame.board_id, parsed.frame.command);
+        reply.swap(data);
+        return ForwardResult::kOk;
+    }
+    report(*port, kLinkReceived, kLinkNoReply, request.board_id, request.command);
+    return ForwardResult::kNoReply;
 }
 
 bool ChainMaster::send(Port& port, uint16_t board_id, uint16_t command, const std::vector<uint8_t>& payload,

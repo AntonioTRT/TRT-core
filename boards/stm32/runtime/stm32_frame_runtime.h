@@ -3,6 +3,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include <vector>
+
 #include "core/board/board_context.h"
 #include "core/chain/link_event.h"
 #include "core/dispatcher/command_dispatcher.h"
@@ -43,6 +45,16 @@ class Stm32FrameRuntime {
     // Chaining diagnostics: send a CHAIN_LINK event to the host (USB serial) for every frame on the I2C
     // link, from this board as slave and, through on_link_event, from the chain master.
     void set_link_events(bool enabled) { link_events_ = enabled; }
+
+    // Chaining, one hop: a host frame is offered to the forwarder first. It returns -1 when the frame is
+    // not for a chained board (handled here as before), 1 with the chained board's reply in ``reply``
+    // (sent to the host unchanged), or 0 when the chained board did not answer (NACK timeout to the host).
+    using Forwarder = int (*)(void* user, const core::protocol::Frame& request, const uint8_t* raw,
+                              size_t length, std::vector<uint8_t>& reply);
+    void set_forwarder(Forwarder forwarder, void* user) {
+        forwarder_ = forwarder;
+        forwarder_user_ = user;
+    }
     void report_link(const core::chain::LinkEvent& event);
     static void on_link_event(void* runtime, const core::chain::LinkEvent& event);
 
@@ -52,6 +64,7 @@ class Stm32FrameRuntime {
     void send_result(uint16_t sequence_id, const core::dispatcher::CommandResult& result,
                      transports::ITransport& reply_to);
     void reset();
+    void send_forward_failure(const core::protocol::Frame& request);
 
     transports::ITransport& transport_;
     transports::ITransport* link_ = nullptr;
@@ -64,6 +77,8 @@ class Stm32FrameRuntime {
     uint8_t frame_buffer_[kMaxFrameSize]{};
     size_t frame_length_ = 0;
     bool link_events_ = false;
+    Forwarder forwarder_ = nullptr;
+    void* forwarder_user_ = nullptr;
     uint16_t event_sequence_ = 0;
 };
 

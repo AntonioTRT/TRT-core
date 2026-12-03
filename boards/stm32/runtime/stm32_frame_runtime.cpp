@@ -141,6 +141,18 @@ void Stm32FrameRuntime::process_frame(const uint8_t* data, size_t length, transp
     }
     if (&reply_to == &transport_) {
         context_.chain().note_host_session();  // a host talks to this board: it is the chain master
+        if (forwarder_ != nullptr) {
+            std::vector<uint8_t> reply;
+            const int routed = forwarder_(forwarder_user_, parsed.frame, data, length, reply);
+            if (routed > 0) {
+                transport_.send(reply.data(), reply.size());  // the chained board's reply, unchanged
+                return;
+            }
+            if (routed == 0) {
+                send_forward_failure(parsed.frame);
+                return;
+            }
+        }
     }
     send_result(parsed.frame.seq_id, dispatcher_.dispatch(parsed.frame, context_), reply_to);
 }
@@ -170,6 +182,21 @@ void Stm32FrameRuntime::send_result(uint16_t sequence_id, const core::dispatcher
         report_link({core::chain::kLinkSideSlave, core::chain::kLinkSent, core::chain::kLinkOk, 0,
                      response.board_id, response.command});
     }
+}
+
+// The chained board did not answer: NACK timeout, in the name of the board the host addressed.
+void Stm32FrameRuntime::send_forward_failure(const core::protocol::Frame& request) {
+    core::protocol::Frame response;
+    response.sync = core::protocol::kSyncWord;
+    response.version = core::protocol::kProtocolWireVersion;
+    response.board_id = request.board_id;
+    response.seq_id = request.seq_id;
+    response.command = static_cast<uint16_t>(core::protocol::ResponseId::kNack);
+    const uint16_t error = static_cast<uint16_t>(core::protocol::ErrorId::kTimeout);
+    response.payload = {static_cast<uint8_t>(error >> 8U), static_cast<uint8_t>(error & 0xFFU)};
+    response.crc16 = 0;
+    const auto encoded = encoder_.encode(response);
+    transport_.send(encoded.data(), encoded.size());
 }
 
 void Stm32FrameRuntime::on_link_event(void* runtime, const core::chain::LinkEvent& event) {

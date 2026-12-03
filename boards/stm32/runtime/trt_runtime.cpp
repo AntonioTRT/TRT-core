@@ -84,9 +84,25 @@ class Runtime {
         frame_runtime_.set_link(&link_);
         link_listening_ = true;
         chain_master_.add_port(1, i2c_);
+        frame_runtime_.set_forwarder(&Runtime::forward_to_chain, this);
         if (trt_profile::kChainLinkEvents) {
             frame_runtime_.set_link_events(true);
             chain_master_.set_observer(&trt::stm32::Stm32FrameRuntime::on_link_event, &frame_runtime_);
+        }
+    }
+
+    // Host frame for a chained board (e.g. 202 behind this 201): forwarded over I2C, one hop.
+    static int forward_to_chain(void* user, const trt::core::protocol::Frame& request, const uint8_t* raw,
+                                size_t length, std::vector<uint8_t>& reply) {
+        Runtime& self = *static_cast<Runtime*>(user);
+        using Result = trt::core::chain::ChainMaster::ForwardResult;
+        switch (self.chain_master_.forward(self.context_, request, raw, length, reply)) {
+            case Result::kNoRoute:
+                return -1;
+            case Result::kOk:
+                return 1;
+            default:
+                return 0;
         }
     }
 

@@ -25,9 +25,10 @@
 //                              <-- RX_FRAME --  ACK (BOARD_ID 202 from now on)
 //
 // Only TRT V0.1 frames and the existing dispatcher are used: no second protocol, no separate handlers.
-// The same PING, repeated every period, is the presence check of an assigned slave (three misses free
-// the port, so a re-plugged board is assigned again). Not in Phase 1: routing host commands to slaves,
-// forwarding events, firmware update over the chain, CRC, multi-hop.
+// The same PING, repeated every period, is the presence check of an assigned slave: three misses free
+// the port, and a reply from another address (the slave restarted and lost its address) re-assigns it.
+// Host frames addressed to an assigned slave are forwarded one hop (forward()). Not implemented: events
+// from slaves to the host, firmware update over the chain, CRC, multi-hop.
 
 namespace trt {
 namespace core {
@@ -70,6 +71,13 @@ class ChainMaster {
 
     // Diagnostics: called for every frame sent on a port, every reply read and every failed exchange.
     void set_observer(LinkObserver observer, void* user);
+
+    // Phase 2, one hop: host -> chained board. When ``request.board_id`` is the address of a board on a
+    // downstream port, the host's frame is sent unchanged over that port's link and the reply with the
+    // same SEQ_ID is returned unchanged in ``reply`` (blocking, at most kChainReplyTimeoutMs).
+    enum class ForwardResult : uint8_t { kNoRoute, kNoAck, kNoReply, kOk };
+    ForwardResult forward(board::BoardContext& context, const protocol::Frame& request, const uint8_t* raw,
+                          size_t length, std::vector<uint8_t>& reply);
 
    private:
     enum class Step : uint8_t { kIdle, kAwaitPing, kAwaitAssign };

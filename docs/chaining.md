@@ -109,11 +109,40 @@ show `I2C` (via 201) for those and the COM port for the master. `ChainState::ups
 holds the same fact on the board. `HeartbeatService::poll()` already takes the transport to send on, so Phase 2
 can send a slave's heartbeat into its link for the master to forward.
 
+## Commands to a chained board (one hop, STM32 master)
+
+The host sends a normal frame with BOARD_ID 202 to the master's serial port. The master
+(`ChainMaster::forward`, called from `Stm32FrameRuntime::process_frame` through `set_forwarder`) finds 202 in
+its downstream table, writes the frame unchanged to that port's link and polls LINK_STATUS every 5 ms for the
+reply with the same SEQ_ID (at most 100 ms, blocking the master's loop meanwhile). The reply goes to the host
+unchanged (BOARD_ID 202). No reply: NACK `ERROR_TIMEOUT` (0x0005) with BOARD_ID 202. Frames for any other
+address (the master's own, the CLI's probe address 2, ...) are handled by the master as before.
+
+CLI: discovery reads CHAIN_TOPOLOGY from each STM32 it finds, probes every chained board through the master
+(`trt boards` lists 202 with Transport `I2C`) and caches 202 → the master's COM port, so `trt board info 202`,
+`trt board hwid 202`, ... go through the master. `trt flash` and `trt stm32 test` ignore chained boards.
+
+Presence check: a PING reply from another address than the assigned one means the slave restarted (its
+address is in RAM only); the master frees the port and assigns the address again in the same exchange.
+
+## Watching the link: `trt listen-verbose`
+
+With `kChainLinkEvents` (stm32_board_profile.h, on by default) both boards report every frame on the I2C link
+to the host as event CHAIN_LINK (0x9004; 0x9002/0x9003 are reserved by the spec). Payload: side, direction,
+status (ok, no ACK, no reply, damaged), port, BOARD_ID and COMMAND of the frame. `trt listen-verbose` prints:
+
+```text
+ time [s]  port   board  seq    frame
+    0.354  COM9     201  #5     I2C master port 1 sent PING board 202: ok
+    0.364  COM9     201  #6     I2C master port 1 received ACK board 202: ok
+```
+
+`NO ACK (nothing answers I2C address 0x10)` on the master means no slave is listening (wiring, or both
+boards are masters). A slave without USB is only seen through the master's lines.
+
 ## Phase 2 starting points
 
-- Master: forward host frames whose BOARD_ID is in its downstream table to that port (`I2cLinkMaster`); return
-  the reply unchanged (the slave already answers with its assigned address).
-- CLI: discovery reads CHAIN_TOPOLOGY from each master and adds its boards with Transport `I2C`.
 - Forward slave events (heartbeat) upstream; INT_N or LINK_STATUS polling.
 - ERROR_DUAL_MASTER (0x0015) instead of a plain NACK; `TOPOLOGY_CHANGED` (0x9002) event.
+- A slave that also has a USB host session refuses an address (see Roles): decide whether it should accept.
 - Firmware update over the chain; CRC (FLAGS 0x10); multi-hop addressing (a slave that is itself a master: needs an extension of the x02..x09 rule).
