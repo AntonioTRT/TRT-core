@@ -199,6 +199,24 @@ void Stm32FrameRuntime::send_forward_failure(const core::protocol::Frame& reques
     transport_.send(encoded.data(), encoded.size());
 }
 
+void Stm32FrameRuntime::on_chained_heartbeat(void* runtime, uint16_t address, uint16_t sequence, bool has_hwid,
+                                             uint16_t hwid) {
+    Stm32FrameRuntime& self = *static_cast<Stm32FrameRuntime*>(runtime);
+    core::protocol::Frame frame;
+    frame.sync = core::protocol::kSyncWord;
+    frame.version = core::protocol::kProtocolWireVersion;
+    frame.flags = core::protocol::kFlagEvent;
+    frame.board_id = address;
+    frame.seq_id = sequence;
+    frame.command = static_cast<uint16_t>(core::protocol::EventId::kHeartbeat);
+    if (has_hwid) {
+        frame.payload = {static_cast<uint8_t>(hwid >> 8U), static_cast<uint8_t>(hwid & 0xFFU)};
+    }
+    frame.crc16 = 0;
+    const auto encoded = self.encoder_.encode(frame);
+    self.transport_.send(encoded.data(), encoded.size());
+}
+
 void Stm32FrameRuntime::on_link_event(void* runtime, const core::chain::LinkEvent& event) {
     static_cast<Stm32FrameRuntime*>(runtime)->report_link(event);
 }

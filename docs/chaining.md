@@ -122,8 +122,15 @@ CLI: discovery reads CHAIN_TOPOLOGY from each STM32 it finds, probes every chain
 (`trt boards` lists 202 with Transport `I2C`) and caches 202 → the master's COM port, so `trt board info 202`,
 `trt board hwid 202`, ... go through the master. `trt flash` and `trt stm32 test` ignore chained boards.
 
-Presence check: a PING reply from another address than the assigned one means the slave restarted (its
-address is in RAM only); the master frees the port and assigns the address again in the same exchange.
+Presence check and heartbeat: once 202 is assigned, the master queries its HWID (0x000B, to address 202) every
+second instead of the broadcast PING. Each answer in 202's name is sent to the host as 202's HEARTBEAT (same
+event frame, BOARD_ID 202, HWID payload; SEQ restarts at 1 after each assignment, so `trt listen` shows
+POWER-ON). The CLI shows it as BEAT, not HEARTBEAT (it proves the I2C link answers, not that 202 reported
+itself): `trt listen` lists 202 with Transport `I2C 0x10` and message `BEAT`, bright red on each beat, then dark
+red, dark grey after about two missed beats. The slave itself still sends its own heartbeat
+only on its own serial port. An answer from another address means the slave restarted (its address is in RAM
+only): the master frees the port and assigns the address again in the same exchange. Three missed answers
+free the port.
 
 ## Watching the link: `trt listen-verbose`
 
@@ -142,7 +149,7 @@ boards are masters). A slave without USB is only seen through the master's lines
 
 ## Phase 2 starting points
 
-- Forward slave events (heartbeat) upstream; INT_N or LINK_STATUS polling.
+- Forward other slave events upstream (the heartbeat is reported by the master, see above); INT_N.
 - ERROR_DUAL_MASTER (0x0015) instead of a plain NACK; `TOPOLOGY_CHANGED` (0x9002) event.
 - A slave that also has a USB host session refuses an address (see Roles): decide whether it should accept.
 - Firmware update over the chain; CRC (FLAGS 0x10); multi-hop addressing (a slave that is itself a master: needs an extension of the x02..x09 rule).

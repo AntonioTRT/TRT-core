@@ -63,6 +63,11 @@ void ChainMaster::set_observer(LinkObserver observer, void* user) {
     observer_user_ = user;
 }
 
+void ChainMaster::set_heartbeat_observer(NodeHeartbeat observer, void* user) {
+    heartbeat_ = observer;
+    heartbeat_user_ = user;
+}
+
 void ChainMaster::report(const Port& port, LinkDirection direction, LinkStatus status, uint16_t board_id,
                          uint16_t command) {
     if (observer_ != nullptr) {
@@ -93,9 +98,13 @@ bool ChainMaster::poll_port(Port& port, board::BoardContext& context, uint32_t n
         }
         port.started = true;
         port.last_ping_ms = now;
-        // Discovery and presence check are the same PING: to "whoever is there" until assigned.
-        const uint16_t target = node.address != 0 ? node.address : protocol::kBroadcastBoardId;
-        if (!send(port, target, static_cast<uint16_t>(CommandId::kPing), {}, now)) {
+        // Discovery: PING to "whoever is there". Presence check of an assigned slave: HWID query to its
+        // address; any answer in its name proves it runs, and the master reports it to the host as the
+        // slave's heartbeat (with the HWID when the slave reads one).
+        const bool assigned = node.address != 0;
+        const uint16_t target = assigned ? node.address : protocol::kBroadcastBoardId;
+        const CommandId query = assigned ? CommandId::kHwid : CommandId::kPing;
+        if (!send(port, target, static_cast<uint16_t>(query), {}, now)) {
             return fail(port, context);  // nothing answers on the bus: normal when no board is attached
         }
         port.step = Step::kAwaitPing;
@@ -117,6 +126,13 @@ bool ChainMaster::poll_port(Port& port, board::BoardContext& context, uint32_t n
         if (node.address != 0) {
             if (reply.board_id == node.address) {
                 port.step = Step::kIdle;  // assigned node still present
+                if (heartbeat_ != nullptr) {
+                    const bool has_hwid = reply.command == static_cast<uint16_t>(ResponseId::kData) &&
+                                          reply.payload.size() == 2;
+                    const uint16_t hwid =
+                        has_hwid ? static_cast<uint16_t>((reply.payload[0] << 8U) | reply.payload[1]) : 0;
+                    heartbeat_(heartbeat_user_, node.address, ++port.heartbeat_seq, has_hwid, hwid);
+                }
                 return false;
             }
             // Another address answered: the slave restarted (its address is kept in RAM only) or was
@@ -140,6 +156,7 @@ bool ChainMaster::poll_port(Port& port, board::BoardContext& context, uint32_t n
         return false;  // refused (e.g. the other board is a master too); retried next period
     }
     context.chain().set_downstream(port.number, address, port.reply_board_id);
+    port.heartbeat_seq = 0;  // the first heartbeat after an assignment has SEQ 1: the CLI shows POWER-ON
     return true;
 }
 

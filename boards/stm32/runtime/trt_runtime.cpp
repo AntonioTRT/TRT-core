@@ -85,6 +85,7 @@ class Runtime {
         link_listening_ = true;
         chain_master_.add_port(1, i2c_);
         frame_runtime_.set_forwarder(&Runtime::forward_to_chain, this);
+        chain_master_.set_heartbeat_observer(&trt::stm32::Stm32FrameRuntime::on_chained_heartbeat, &frame_runtime_);
         if (trt_profile::kChainLinkEvents) {
             frame_runtime_.set_link_events(true);
             chain_master_.set_observer(&trt::stm32::Stm32FrameRuntime::on_link_event, &frame_runtime_);

@@ -25,8 +25,9 @@
 //                              <-- RX_FRAME --  ACK (BOARD_ID 202 from now on)
 //
 // Only TRT V0.1 frames and the existing dispatcher are used: no second protocol, no separate handlers.
-// The same PING, repeated every period, is the presence check of an assigned slave: three misses free
-// the port, and a reply from another address (the slave restarted and lost its address) re-assigns it.
+// Once assigned, the slave is queried every period (HWID, to its address) as presence check: three
+// misses free the port, a reply from another address (the slave restarted and lost its address)
+// re-assigns it, and each answer is reported to the host as the slave's heartbeat.
 // Host frames addressed to an assigned slave are forwarded one hop (forward()). Not implemented: events
 // from slaves to the host, firmware update over the chain, CRC, multi-hop.
 
@@ -72,6 +73,11 @@ class ChainMaster {
     // Diagnostics: called for every frame sent on a port, every reply read and every failed exchange.
     void set_observer(LinkObserver observer, void* user);
 
+    // Heartbeat of a chained board, on its behalf: called once per period when the presence check of an
+    // assigned slave is answered in its name. ``sequence`` restarts at 1 after each (re)assignment.
+    using NodeHeartbeat = void (*)(void* user, uint16_t address, uint16_t sequence, bool has_hwid, uint16_t hwid);
+    void set_heartbeat_observer(NodeHeartbeat observer, void* user);
+
     // Phase 2, one hop: host -> chained board. When ``request.board_id`` is the address of a board on a
     // downstream port, the host's frame is sent unchanged over that port's link and the reply with the
     // same SEQ_ID is returned unchanged in ``reply`` (blocking, at most kChainReplyTimeoutMs).
@@ -92,6 +98,7 @@ class ChainMaster {
         uint16_t reply_board_id = 0;
         uint16_t sent_board_id = 0;  // header of the frame awaiting a reply (for diagnostics)
         uint16_t sent_command = 0;
+        uint16_t heartbeat_seq = 0;  // SEQ of the heartbeats reported for this port's slave
         uint8_t misses = 0;
         bool started = false;
     };
@@ -108,6 +115,8 @@ class ChainMaster {
     uint8_t port_count_ = 0;
     LinkObserver observer_ = nullptr;
     void* observer_user_ = nullptr;
+    NodeHeartbeat heartbeat_ = nullptr;
+    void* heartbeat_user_ = nullptr;
     protocol::ProtocolEncoder encoder_;
     protocol::ProtocolParser parser_;
 };

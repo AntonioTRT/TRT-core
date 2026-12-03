@@ -58,6 +58,11 @@ class Stm32FrameRuntime {
     void report_link(const core::chain::LinkEvent& event);
     static void on_link_event(void* runtime, const core::chain::LinkEvent& event);
 
+    // Heartbeat of a chained board (e.g. 202), sent to the host on its behalf: the same HEARTBEAT event
+    // frame the board would send itself, BOARD_ID = its address. Called by the chain master.
+    static void on_chained_heartbeat(void* runtime, uint16_t address, uint16_t sequence, bool has_hwid,
+                                     uint16_t hwid);
+
    private:
     void accept_byte(uint8_t value);
     void process_frame(const uint8_t* data, size_t length, transports::ITransport& reply_to);
