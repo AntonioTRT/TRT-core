@@ -22,6 +22,20 @@ bool g_has_hwid = false;
 uint16_t g_hwid = 0;
 uint16_t (*g_hwid_reader)() = nullptr;
 
+// Analog inputs a mode published with trt_runtime_publish_analog() (index = input number, 0 = A0).
+constexpr uint8_t kMaxAnalogInputs = 8;
+const volatile int* g_analog_inputs[kMaxAnalogInputs] = {};
+
+bool read_published_analog(uint8_t input, uint16_t& value) {
+    if (input >= kMaxAnalogInputs || g_analog_inputs[input] == nullptr) {
+        return false;
+    }
+    // Written by mode_loop(), read here from trt_runtime_poll(): same thread, a 32-bit read, no tearing.
+    const int reading = *g_analog_inputs[input];
+    value = static_cast<uint16_t>(reading < 0 ? 0 : (reading > 0xFFFF ? 0xFFFF : reading));
+    return true;
+}
+
 class Runtime {
    public:
     Runtime()
@@ -56,6 +70,14 @@ class Runtime {
         }
     }
 
+    // First published input: register ANALOG_READ (0x000C) and give the context its source.
+    void publish_analog() {
+        if (!context_.has_analog_source()) {
+            trt::core::services::SystemService{}.register_analog_command(registry_);
+            context_.set_analog_source(read_published_analog);
+        }
+    }
+
     void poll() {
         frame_runtime_.poll();
         if (trt_profile::kChainEnabled && context_.chain().host_session()) {
@@ -86,6 +108,7 @@ class Runtime {
         chain_master_.add_port(1, i2c_);
         frame_runtime_.set_forwarder(&Runtime::forward_to_chain, this);
         chain_master_.set_heartbeat_observer(&trt::stm32::Stm32FrameRuntime::on_chained_heartbeat, &frame_runtime_);
+        chain_master_.set_value_observer(&trt::stm32::Stm32FrameRuntime::on_chained_value, &frame_runtime_);
         if (trt_profile::kChainLinkEvents) {
             frame_runtime_.set_link_events(true);
             chain_master_.set_observer(&trt::stm32::Stm32FrameRuntime::on_link_event, &frame_runtime_);
@@ -137,3 +160,12 @@ void trt_runtime_set_hwid_reader(uint16_t (*reader)(void)) { g_hwid_reader = rea
 void trt_runtime_setup() { runtime().setup(); }
 
 void trt_runtime_poll() { runtime().poll(); }
+
+int trt_runtime_publish_analog(uint8_t input, const volatile int* value) {
+    if (input >= kMaxAnalogInputs || value == nullptr) {
+        return 0;
+    }
+    g_analog_inputs[input] = value;
+    runtime().publish_analog();
+    return 1;
+}

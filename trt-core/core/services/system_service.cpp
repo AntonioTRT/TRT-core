@@ -347,6 +347,33 @@ CommandResult get_hwid(const trt::core::protocol::Frame&, trt::core::board::Boar
     return result;
 }
 
+// ANALOG_READ: the latest raw reading the running mode published for one analog input (1-byte request).
+CommandResult get_analog(const trt::core::protocol::Frame& frame, trt::core::board::BoardContext& context) {
+    CommandResult result;
+#if TRT_HAS_STL
+    const size_t request_length = frame.payload.size();
+#else
+    const size_t request_length = frame.length;
+#endif
+    if (!context.has_analog_source()) {
+        result.error = ErrorCode::kUnsupportedCommand;  // the mode publishes no analog input
+        return result;
+    }
+    uint16_t value = 0;
+    if (request_length != 1 || !context.read_analog(frame.payload[0], value)) {
+        result.error = ErrorCode::kInvalidFrame;  // NACK invalid argument: no input number, or not published
+        return result;
+    }
+#if TRT_HAS_STL
+    result.payload = {static_cast<uint8_t>(value >> 8), static_cast<uint8_t>(value & 0xFFU)};
+#else
+    result.payload[0] = static_cast<uint8_t>(value >> 8);
+    result.payload[1] = static_cast<uint8_t>(value & 0xFFU);
+    result.payload_length = 2;
+#endif
+    return result;
+}
+
 }  // namespace
 
 namespace trt {
@@ -368,6 +395,10 @@ void SystemService::register_commands(dispatcher::CommandRegistry& registry) con
 
 void SystemService::register_hwid_command(dispatcher::CommandRegistry& registry) const {
     registry.register_handler(static_cast<uint16_t>(protocol::CommandId::kHwid), get_hwid);
+}
+
+void SystemService::register_analog_command(dispatcher::CommandRegistry& registry) const {
+    registry.register_handler(static_cast<uint16_t>(protocol::CommandId::kAnalogRead), get_analog);
 }
 
 }  // namespace services

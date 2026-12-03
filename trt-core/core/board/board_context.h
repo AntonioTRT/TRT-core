@@ -45,6 +45,16 @@ class BoardContext {
     bool has_uptime() const;
     uint32_t uptime_ms() const;
 
+    // Analog inputs published by the running mode (e.g. Arduino A0), read by the ANALOG_READ query. The
+    // runtime supplies the source: it returns false for an input the mode does not publish. Without a
+    // source the ANALOG_READ query is reported as unsupported.
+    using AnalogSource = bool (*)(uint8_t input, uint16_t& value);
+    void set_analog_source(AnalogSource source) { analog_source_ = source; }
+    bool has_analog_source() const { return analog_source_ != nullptr; }
+    bool read_analog(uint8_t input, uint16_t& value) const {
+        return analog_source_ != nullptr && analog_source_(input, value);
+    }
+
     // Hardware ID (HWID) of the attached daughter board, read once by the runtime at boot.
     // Without one, the HWID query is reported as unsupported.
     void set_hwid(uint16_t hwid);
@@ -96,6 +106,7 @@ class BoardContext {
    private:
     BoardInfo info_;
     UptimeClock uptime_clock_ = nullptr;
+    AnalogSource analog_source_ = nullptr;
     bool has_hwid_ = false;
     uint16_t hwid_ = 0;
     ChainState chain_;

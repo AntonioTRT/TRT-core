@@ -58,7 +58,7 @@ uint32_t now_ms() { return trt_now_ms(); }
 Stm32FrameRuntime::Stm32FrameRuntime(transports::ITransport& transport,
                                      core::dispatcher::CommandDispatcher& dispatcher,
                                      core::board::BoardContext& context)
-    : transport_(transport), dispatcher_(dispatcher), context_(context), heartbeat_(trt_now_ms), hwid_monitor_(nullptr, trt_now_ms) {
+    : transport_(transport), dispatcher_(dispatcher), context_(context), heartbeat_(trt_now_ms), mode_values_(trt_now_ms), hwid_monitor_(nullptr, trt_now_ms) {
     // Same clock for the UPTIME query (shared logic in core/services).
     context_.set_uptime_clock(trt_now_ms);
 }
@@ -88,6 +88,7 @@ void Stm32FrameRuntime::poll() {
         heartbeat_.send_now();  // report a changed HWID at once
     }
     heartbeat_.poll(transport_, context_.address(), context_.has_hwid(), context_.hwid());
+    mode_values_.poll(transport_, context_);  // nothing unless the mode publishes a value
 }
 
 void Stm32FrameRuntime::accept_byte(uint8_t value) {
@@ -212,6 +213,23 @@ void Stm32FrameRuntime::on_chained_heartbeat(void* runtime, uint16_t address, ui
     if (has_hwid) {
         frame.payload = {static_cast<uint8_t>(hwid >> 8U), static_cast<uint8_t>(hwid & 0xFFU)};
     }
+    frame.crc16 = 0;
+    const auto encoded = self.encoder_.encode(frame);
+    self.transport_.send(encoded.data(), encoded.size());
+}
+
+void Stm32FrameRuntime::on_chained_value(void* runtime, uint16_t address, uint16_t sequence, uint8_t input,
+                                         uint16_t value) {
+    Stm32FrameRuntime& self = *static_cast<Stm32FrameRuntime*>(runtime);
+    core::protocol::Frame frame;
+    frame.sync = core::protocol::kSyncWord;
+    frame.version = core::protocol::kProtocolWireVersion;
+    frame.flags = core::protocol::kFlagEvent;
+    frame.board_id = address;
+    frame.seq_id = sequence;
+    frame.command = static_cast<uint16_t>(core::protocol::EventId::kModeValue);
+    frame.payload = {core::services::kModeValueAnalogInput, input, static_cast<uint8_t>(value >> 8U),
+                     static_cast<uint8_t>(value & 0xFFU)};
     frame.crc16 = 0;
     const auto encoded = self.encoder_.encode(frame);
     self.transport_.send(encoded.data(), encoded.size());

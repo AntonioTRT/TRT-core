@@ -23,6 +23,9 @@ enum class CommandId : uint16_t {
     kActiveMode = 0x000A,     // DATA: ASCII mode name (mode_<ID>_<name>); NACK unsupported if none is declared
     kHwid = 0x000B,           // DATA: 2 bytes, big-endian hardware ID read from the daughter-board ID pins;
                               // NACK unsupported if the runtime does not read one
+    kAnalogRead = 0x000C,     // Request: 1 byte analog input number (0 = A0). DATA: 2 bytes, big-endian, the latest
+                              // raw reading the running mode published for that input. NACK unsupported if the
+                              // mode publishes none; NACK invalid argument for an input it does not publish
     // Chain management (TRT_CHAINING_SPEC_v0.1, section 18: 0x0020-0x003F). Phase 1.
     kChainAssignId = 0x0020,  // master -> slave over the I2C link. Payload: 2 bytes, big-endian TRT address
                               // of a chained board (x02..x09, e.g. 202). ACK when taken; NACK invalid
@@ -52,6 +55,8 @@ enum class EventId : uint16_t {
                           // Payload 8 bytes: side (0 master, 1 slave), direction (0 sent, 1 received),
                           // status (0 ok, 1 no ACK on I2C, 2 no reply in time, 3 damaged frame), port,
                           // BOARD_ID (2) and COMMAND (2) of the frame on the link, big-endian
+    kModeValue = 0x9005,  // a value the running mode publishes, raw, once per second (core/services/mode_value_service.h).
+                          // Payload 4 bytes: kind (0x01 analog input), input number (0 = A0), value (2, big-endian)
 };
 
 enum class ResponseId : uint16_t {

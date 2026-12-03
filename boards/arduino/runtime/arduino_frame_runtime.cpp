@@ -45,7 +45,7 @@ namespace arduino {
 ArduinoFrameRuntime::ArduinoFrameRuntime(transports::ITransport& transport,
                                          core::dispatcher::CommandDispatcher& dispatcher,
                                          core::board::BoardContext& context)
-    : transport_(transport), dispatcher_(dispatcher), context_(context), heartbeat_(trt_now_ms), hwid_monitor_(nullptr, trt_now_ms) {
+    : transport_(transport), dispatcher_(dispatcher), context_(context), heartbeat_(trt_now_ms), mode_values_(trt_now_ms), hwid_monitor_(nullptr, trt_now_ms) {
     // Same clock for the UPTIME query (shared logic in core/services).
     context_.set_uptime_clock(trt_now_ms);
 }
@@ -75,6 +75,7 @@ void ArduinoFrameRuntime::poll() {
         heartbeat_.send_now();  // report a changed HWID at once
     }
     heartbeat_.poll(transport_, context_.address(), context_.has_hwid(), context_.hwid());
+    mode_values_.poll(transport_, context_);  // nothing unless the mode publishes a value
 }
 
 void ArduinoFrameRuntime::accept_byte(uint8_t value) {

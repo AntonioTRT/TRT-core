@@ -78,6 +78,13 @@ class ChainMaster {
     using NodeHeartbeat = void (*)(void* user, uint16_t address, uint16_t sequence, bool has_hwid, uint16_t hwid);
     void set_heartbeat_observer(NodeHeartbeat observer, void* user);
 
+    // Mode values of a chained board, on its behalf: after each answered presence check the master reads
+    // A0 (ANALOG_READ 0x000C, input 0) from the slave and reports the raw value here, so the host sees the
+    // same MODE_VALUE for 202 as for a board on its own serial port. A slave whose mode publishes no
+    // analog input (NACK) is not asked again until it is assigned again. Only A0 for now.
+    using NodeValue = void (*)(void* user, uint16_t address, uint16_t sequence, uint8_t input, uint16_t value);
+    void set_value_observer(NodeValue observer, void* user);
+
     // Phase 2, one hop: host -> chained board. When ``request.board_id`` is the address of a board on a
     // downstream port, the host's frame is sent unchanged over that port's link and the reply with the
     // same SEQ_ID is returned unchanged in ``reply`` (blocking, at most kChainReplyTimeoutMs).
@@ -86,7 +93,7 @@ class ChainMaster {
                           size_t length, std::vector<uint8_t>& reply);
 
    private:
-    enum class Step : uint8_t { kIdle, kAwaitPing, kAwaitAssign };
+    enum class Step : uint8_t { kIdle, kAwaitPing, kAwaitAssign, kAwaitValue };
     struct Port {
         uint8_t number = 0;
         interfaces::II2c* bus = nullptr;
@@ -99,6 +106,8 @@ class ChainMaster {
         uint16_t sent_board_id = 0;  // header of the frame awaiting a reply (for diagnostics)
         uint16_t sent_command = 0;
         uint16_t heartbeat_seq = 0;  // SEQ of the heartbeats reported for this port's slave
+        uint16_t value_seq = 0;      // SEQ of the mode values reported for this port's slave
+        bool values_unsupported = false;  // the slave's mode publishes no analog input: stop asking
         uint8_t misses = 0;
         bool started = false;
     };
@@ -117,6 +126,8 @@ class ChainMaster {
     void* observer_user_ = nullptr;
     NodeHeartbeat heartbeat_ = nullptr;
     void* heartbeat_user_ = nullptr;
+    NodeValue value_ = nullptr;
+    void* value_user_ = nullptr;
     protocol::ProtocolEncoder encoder_;
     protocol::ProtocolParser parser_;
 };

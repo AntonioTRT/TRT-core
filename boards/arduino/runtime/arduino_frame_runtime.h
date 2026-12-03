@@ -8,6 +8,7 @@
 #include "core/protocol/encoder.h"
 #include "core/protocol/parser.h"
 #include "core/services/heartbeat_service.h"
+#include "core/services/mode_value_service.h"
 #include "core/services/hwid_monitor.h"
 #include "transports/transport.h"
 
@@ -45,6 +46,7 @@ class ArduinoFrameRuntime {
     core::protocol::ProtocolParser parser_;
     core::protocol::ProtocolEncoder encoder_;
     core::services::HeartbeatService heartbeat_;
+    core::services::ModeValueService mode_values_;  // values the mode publishes (e.g. A0), raw
     core::services::HwidMonitor hwid_monitor_;
     uint8_t frame_buffer_[kMaxFrameSize]{};
     size_t frame_length_ = 0;

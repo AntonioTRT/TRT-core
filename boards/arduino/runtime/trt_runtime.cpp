@@ -81,6 +81,20 @@ bool read_hwid(uint16_t& hwid) {
     return false;
 }
 
+// Analog inputs a mode published with trt_runtime_publish_analog() (index = input number, 0 = A0).
+constexpr uint8_t kMaxAnalogInputs = 8;
+const volatile int* g_analog_inputs[kMaxAnalogInputs] = {};
+
+bool read_published_analog(uint8_t input, uint16_t& value) {
+    if (input >= kMaxAnalogInputs || g_analog_inputs[input] == nullptr) {
+        return false;
+    }
+    // Written by the mode's loop(), read here from trt_runtime_poll(): same thread, no tearing.
+    const long reading = *g_analog_inputs[input];  // int is 16 bits on AVR, 32 bits elsewhere
+    value = static_cast<uint16_t>(reading < 0L ? 0L : (reading > 65535L ? 65535L : reading));
+    return true;
+}
+
 class Runtime {
    public:
 #if TRT_HAS_STL
@@ -113,6 +127,8 @@ class Runtime {
         }
         trt::core::services::SystemService{}.register_commands(registry_);
         trt::core::services::SystemService{}.register_hwid_command(registry_);
+        // ANALOG_READ answers unsupported until the mode publishes an input (publish_analog()).
+        trt::core::services::SystemService{}.register_analog_command(registry_);
         frame_runtime_.set_hwid_reader(read_hwid_raw);  // re-read while running
         // Chaining, Phase 1 (slave side only): listen at the link address so a chain master can discover
         // this board and assign it an address. A board the host talks to never takes one.
@@ -127,6 +143,8 @@ class Runtime {
     }
 
     void poll() { frame_runtime_.poll(); }
+
+    void publish_analog() { context_.set_analog_source(read_published_analog); }
 
    private:
 #if TRT_HAS_STL
@@ -157,3 +175,12 @@ Runtime& runtime() {
 void trt_runtime_setup() { runtime().setup(); }
 
 void trt_runtime_poll() { runtime().poll(); }
+
+bool trt_runtime_publish_analog(uint8_t input, const volatile int* value) {
+    if (input >= kMaxAnalogInputs || value == nullptr) {
+        return false;
+    }
+    g_analog_inputs[input] = value;
+    runtime().publish_analog();
+    return true;
+}

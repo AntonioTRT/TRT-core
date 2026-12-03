@@ -11,6 +11,7 @@
 #include "core/protocol/encoder.h"
 #include "core/protocol/parser.h"
 #include "core/services/heartbeat_service.h"
+#include "core/services/mode_value_service.h"
 #include "core/services/hwid_monitor.h"
 #include "transports/transport.h"
 
@@ -63,6 +64,10 @@ class Stm32FrameRuntime {
     static void on_chained_heartbeat(void* runtime, uint16_t address, uint16_t sequence, bool has_hwid,
                                      uint16_t hwid);
 
+    // Mode value of a chained board (e.g. 202's A0), sent to the host on its behalf: the same MODE_VALUE
+    // event frame the board sends on its own serial port, BOARD_ID = its address. Called by the chain master.
+    static void on_chained_value(void* runtime, uint16_t address, uint16_t sequence, uint8_t input, uint16_t value);
+
    private:
     void accept_byte(uint8_t value);
     void process_frame(const uint8_t* data, size_t length, transports::ITransport& reply_to);
@@ -78,6 +83,7 @@ class Stm32FrameRuntime {
     core::protocol::ProtocolParser parser_;
     core::protocol::ProtocolEncoder encoder_;
     core::services::HeartbeatService heartbeat_;
+    core::services::ModeValueService mode_values_;  // values the mode publishes (e.g. A0), raw
     core::services::HwidMonitor hwid_monitor_;
     uint8_t frame_buffer_[kMaxFrameSize]{};
     size_t frame_length_ = 0;

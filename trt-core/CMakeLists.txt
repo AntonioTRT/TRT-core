@@ -12,6 +12,7 @@ add_library(trt_core STATIC
     core/dispatcher/command_dispatcher.cpp
     core/services/system_service.cpp
     core/services/heartbeat_service.cpp
+    core/services/mode_value_service.cpp
     core/services/hwid_monitor.cpp
     core/chain/chain_service.cpp
     core/chain/chain_commands.cpp
@@ -46,3 +47,7 @@ add_test(NAME trt_protocol_simulator_tests COMMAND trt_tests)
 add_executable(trt_chain_tests tests/chain_tests.cpp)
 target_link_libraries(trt_chain_tests PRIVATE trt_core)
 add_test(NAME trt_chain_tests COMMAND trt_chain_tests)
+
+add_executable(trt_analog_read_tests tests/analog_read_tests.cpp)
+target_link_libraries(trt_analog_read_tests PRIVATE trt_core)
+add_test(NAME trt_analog_read_tests COMMAND trt_analog_read_tests)

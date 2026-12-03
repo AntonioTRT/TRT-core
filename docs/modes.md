@@ -36,7 +36,8 @@ Related: `hwid-and-firmware-update.md` (terminology, status display, `trt board 
 | `0101` | `mode_0005_display_i2c` | Display, I2C (OLED) | Placeholder |
 | `0110` | `mode_0006_display_spi` | Display, SPI (TFT) | Placeholder |
 | `0111` | `mode_0007_led` | Addressable LED (rings, strips) | Placeholder |
-| `1000`-`1011` | - | Reserved for future families | - |
+| `1000` | `mode_0008_analog_read` (STM32) | Reserved family in D-09; used today by the A0 analog-read board | Implemented on STM32 (reads A0, `trt board read <address> A0`) |
+| `1001`-`1011` | - | Reserved for future families | - |
 | `1100` | `mode_0012_blink` | Blink / test - experimental range, **never in production** | Implemented (toggles LD2) |
 | `1101` | - | Experimental / custom | - |
 | `1110` | - | Factory test fixture | - |

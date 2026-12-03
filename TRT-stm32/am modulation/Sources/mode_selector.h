@@ -13,8 +13,8 @@
 // discovery, information, HWID, update, heartbeat). It is present in every image; MODE_0000_BASE
 // builds an image that runs Base Mode alone.
 //
-// HWID codes without a mode: 0001 self-describing module (read its descriptor), 0008-0011 reserved
-// families, 0013 experimental, 0014 factory test fixture, 0015 fault / invalid (all lines high).
+// HWID codes without a mode: 0001 self-describing module (read its descriptor), 0009-0011 reserved
+// families (0008: mode_0008_analog_read), 0013 experimental, 0014 factory test fixture, 0015 fault / invalid (all lines high).
 
 #define MODE_0000_BASE         0   // HWID 0000  Base Mode: no daughter board, recovery / maintenance
 #define MODE_0002_ANALOG       2   // HWID 0010  Analog family: DAC1 / PA4 pulse train
@@ -24,6 +24,7 @@
 #define MODE_0006_DISPLAY_SPI  6   // HWID 0110  SPI display, TFT (placeholder)
 #define MODE_0007_LED          7   // HWID 0111  Addressable LED, rings and strips (placeholder)
 #define MODE_0012_BLINK        12  // HWID 1100  Blink / test (experimental range: never in production)
+#define MODE_0008_ANALOG_READ  8   // HWID 1000  A0 (PA0) reading for `trt board read <address> A0` (family 8, reserved in D-09)
 
 #ifndef ACTIVE_MODE
 #define ACTIVE_MODE MODE_0012_BLINK

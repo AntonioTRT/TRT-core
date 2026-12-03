@@ -39,6 +39,7 @@ image and the mode never calls TRT-Core.
 | `mode_0006_display_spi.c` | `MODE_0006_DISPLAY_SPI` = 6 | Placeholder (TFT) |
 | `mode_0007_led.c` | `MODE_0007_LED` = 7 | Placeholder (addressable LED) |
 | `mode_0012_blink.c` | `MODE_0012_BLINK` = 12 | Blink / test (experimental HWID `1100`, never in production): toggles LD2 (PA5) every 500 ms |
+| `mode_0008_analog_read.c` | `MODE_0008_ANALOG_READ` = 8 | HWID `1000`: reads A0 (PA0) with the ADC (12-bit, 0..4095) into `analog_a0_value` and publishes it: `trt board read <address> A0`. NUCLEO-L073RZ (ADC_IN0) and NUCLEO-L476RG (ADC1_IN5). HWID 8 is still listed as a reserved family in D-09 / `modes.md` |
 
 History: `program_idle/blink/pulse_train` -> `app_0000_idle`, `app_0001_blink`,
 `app_0002_analog_family` -> the names above. A board still running an `app_*` image shows

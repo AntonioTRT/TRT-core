@@ -105,6 +105,12 @@ PING:
   assigns the address again in the same exchange;
 - three missed answers: the port is freed and discovered again.
 
+**Mode values (A0).** After each answered presence check the master also reads A0 from the slave (ANALOG_READ
+`0x000C`, input 0) and sends the host a MODE_VALUE event (`0x9005`) in the slave's name with the raw value, so
+`trt listen` shows `BEAT  A0=3409` for 202 just as `HEARTBEAT  A0=3409` for a board on its own port. A slave whose
+mode publishes no analog input answers NACK and is not asked again until it is assigned again. A failed read never
+counts as a missed presence check. One extra I2C exchange per second; only A0 for now.
+
 `trt listen` shows the master and its chained board:
 
 ```text
@@ -113,8 +119,9 @@ PING:
 │ 202   │ I2C 0x10  │ 0000 │ BEAT      │
 ```
 
-Each message is bright red for a moment on every (heart)beat, then dark red, dark grey after about two missed
-beats (2.5 s), and the row leaves the table after 5 s. `BEAT POWER-ON` marks the first beat after a (re)assignment.
+The beat is bright red for a moment on every (heart)beat, then dark red, dark grey after about two missed beats
+(2.5 s), and the row leaves the table after 5 s. `POWER-ON` after the beat in Message marks the first beat after a
+(re)assignment.
 
 ## Watching the link: `trt listen-verbose`
 

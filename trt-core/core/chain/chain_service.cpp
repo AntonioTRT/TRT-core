@@ -68,6 +68,11 @@ void ChainMaster::set_heartbeat_observer(NodeHeartbeat observer, void* user) {
     heartbeat_user_ = user;
 }
 
+void ChainMaster::set_value_observer(NodeValue observer, void* user) {
+    value_ = observer;
+    value_user_ = user;
+}
+
 void ChainMaster::report(const Port& port, LinkDirection direction, LinkStatus status, uint16_t board_id,
                          uint16_t command) {
     if (observer_ != nullptr) {
@@ -116,6 +121,19 @@ bool ChainMaster::poll_port(Port& port, board::BoardContext& context, uint32_t n
     if (outcome == 0) {
         return false;
     }
+    if (port.step == Step::kAwaitValue) {
+        // Mode value read after a successful presence check: never counts as a miss.
+        port.step = Step::kIdle;
+        if (outcome > 0 && reply.board_id == node.address) {
+            if (reply.command == static_cast<uint16_t>(ResponseId::kData) && reply.payload.size() == 2) {
+                const uint16_t value = static_cast<uint16_t>((reply.payload[0] << 8U) | reply.payload[1]);
+                value_(value_user_, node.address, ++port.value_seq, 0, value);
+            } else if (reply.command == static_cast<uint16_t>(ResponseId::kNack)) {
+                port.values_unsupported = true;
+            }
+        }
+        return false;
+    }
     if (outcome < 0) {
         return fail(port, context);
     }
@@ -132,6 +150,12 @@ bool ChainMaster::poll_port(Port& port, board::BoardContext& context, uint32_t n
                     const uint16_t hwid =
                         has_hwid ? static_cast<uint16_t>((reply.payload[0] << 8U) | reply.payload[1]) : 0;
                     heartbeat_(heartbeat_user_, node.address, ++port.heartbeat_seq, has_hwid, hwid);
+                }
+                if (value_ != nullptr && !port.values_unsupported) {
+                    const std::vector<uint8_t> input{0};  // A0
+                    if (send(port, node.address, static_cast<uint16_t>(CommandId::kAnalogRead), input, now)) {
+                        port.step = Step::kAwaitValue;
+                    }
                 }
                 return false;
             }
@@ -157,6 +181,8 @@ bool ChainMaster::poll_port(Port& port, board::BoardContext& context, uint32_t n
     }
     context.chain().set_downstream(port.number, address, port.reply_board_id);
     port.heartbeat_seq = 0;  // the first heartbeat after an assignment has SEQ 1: the CLI shows POWER-ON
+    port.value_seq = 0;
+    port.values_unsupported = false;  // a new (or restarted) slave may run another mode: ask again
     return true;
 }
 

@@ -107,7 +107,7 @@ flowchart LR
 
 ### Host side
 
-The host handles heartbeats with `trt listen`, `trt board listen <id>` and `trt listen-verbose` (see the TRT-cli `cli-reference.md`). A chain master also sends a heartbeat in its chained board's name (BOARD_ID 202) once per second while that board answers over I2C; the CLI shows it as BEAT (`chaining.md`). The chaining diagnostics event CHAIN_LINK (0x9004) is described in `command-identifiers.md`. Request/response clients skip event frames while waiting for a reply, so heartbeats do not corrupt discovery or other commands.
+The host handles heartbeats with `trt listen`, `trt board listen <id>` and `trt listen-verbose` (see the TRT-cli `cli-reference.md`). A chain master also sends a heartbeat in its chained board's name (BOARD_ID 202) once per second while that board answers over I2C; the CLI shows it as BEAT (`chaining.md`). The chaining diagnostics event CHAIN_LINK (0x9004) and MODE_VALUE (0x9005: values a mode publishes, e.g. A0, raw, once per second; `core/services/mode_value_service.*`) are described in `command-identifiers.md`. Request/response clients skip event frames while waiting for a reply, so heartbeats do not corrupt discovery or other commands.
 
 ### Requirement for new ports
 
