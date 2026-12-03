@@ -10,8 +10,7 @@ class SystemService {
    public:
     void register_commands(dispatcher::CommandRegistry& registry) const;
 
-    // HWID query (0x000B). Opt-in: only runtimes that read a hardware ID register it, which keeps
-    // the Uno's 12-entry handler table unchanged.
+    // HWID query (0x000B). Opt-in: only runtimes that read a hardware ID register it.
     void register_hwid_command(dispatcher::CommandRegistry& registry) const;
 };
 

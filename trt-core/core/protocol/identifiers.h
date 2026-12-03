@@ -47,6 +47,10 @@ constexpr uint8_t kFlagEvent = 0x02;
 // Board -> host event identifiers (0x9000 range, separate from commands and responses).
 enum class EventId : uint16_t {
     kHeartbeat = 0x9001,  // optional HWID payload: 2-byte big-endian hardware ID
+    kChainLink = 0x9002,  // chaining diagnostics: one TRT frame moved over the I2C link (core/chain/link_event.h).
+                          // Payload 8 bytes: side (0 master, 1 slave), direction (0 sent, 1 received),
+                          // status (0 ok, 1 no ACK on I2C, 2 no reply in time, 3 damaged frame), port,
+                          // BOARD_ID (2) and COMMAND (2) of the frame on the link, big-endian
 };
 
 enum class ResponseId : uint16_t {

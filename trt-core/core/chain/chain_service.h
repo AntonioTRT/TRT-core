@@ -2,6 +2,8 @@
 
 #include <stdint.h>
 
+#include "core/chain/chain_commands.h"  // register_chain_commands (all runtimes)
+#include "core/chain/link_event.h"
 #include "core/config/features.h"
 
 #if TRT_HAS_STL
@@ -66,6 +68,9 @@ class ChainMaster {
     // Returns true when the downstream topology changed (node assigned or lost).
     bool poll(board::BoardContext& context);
 
+    // Diagnostics: called for every frame sent on a port, every reply read and every failed exchange.
+    void set_observer(LinkObserver observer, void* user);
+
    private:
     enum class Step : uint8_t { kIdle, kAwaitPing, kAwaitAssign };
     struct Port {
@@ -77,6 +82,8 @@ class ChainMaster {
         uint32_t last_status_ms = 0;
         uint16_t seq = 0;
         uint16_t reply_board_id = 0;
+        uint16_t sent_board_id = 0;  // header of the frame awaiting a reply (for diagnostics)
+        uint16_t sent_command = 0;
         uint8_t misses = 0;
         bool started = false;
     };
@@ -85,18 +92,18 @@ class ChainMaster {
     bool send(Port& port, uint16_t board_id, uint16_t command, const std::vector<uint8_t>& payload, uint32_t now);
     int take_reply(Port& port, uint32_t now, protocol::Frame& reply);  // 1 reply, 0 waiting, -1 failed
     bool fail(Port& port, board::BoardContext& context);
+    void report(const Port& port, LinkDirection direction, LinkStatus status, uint16_t board_id, uint16_t command);
 
     Clock now_ms_;
     uint32_t interval_ms_;
     Port ports_[board::kMaxDownstreamPorts]{};
     uint8_t port_count_ = 0;
+    LinkObserver observer_ = nullptr;
+    void* observer_user_ = nullptr;
     protocol::ProtocolEncoder encoder_;
     protocol::ProtocolParser parser_;
 };
 
-// CHAIN_ASSIGN_ID (0x0020, received by a slave over its I2C link) and CHAIN_TOPOLOGY (0x0021, read-only
-// host query). Registered only by runtimes with an I2C link.
-void register_chain_commands(dispatcher::CommandRegistry& registry);
 
 }  // namespace chain
 }  // namespace core

@@ -6,13 +6,16 @@
 #endif
 
 #include "arduino_frame_runtime.h"
+#include "arduino_i2c_link.h"
 #include "arduino_serial_transport.h"
 #include "core/board/board_context.h"
 #include "core/capabilities/capabilities.h"
+#include "core/chain/chain_commands.h"
 #include "core/dispatcher/command_dispatcher.h"
 #include "core/dispatcher/command_registry.h"
 #include "core/services/system_service.h"
 #include "trt_board_profile.h"
+#include "transports/i2c/i2c_link.h"
 
 namespace {
 
@@ -111,6 +114,11 @@ class Runtime {
         trt::core::services::SystemService{}.register_commands(registry_);
         trt::core::services::SystemService{}.register_hwid_command(registry_);
         frame_runtime_.set_hwid_reader(read_hwid_raw);  // re-read while running
+        // Chaining, Phase 1 (slave side only): listen at the link address so a chain master can discover
+        // this board and assign it an address. A board the host talks to never takes one.
+        trt::core::chain::register_chain_commands(registry_);
+        trt::arduino::begin_i2c_link(link_, trt::core::board::kChainLinkAddress);
+        frame_runtime_.set_link(&link_);
     #if TRT_HAS_STL
         transport_->connect();
     #else
@@ -127,6 +135,7 @@ class Runtime {
     trt::core::dispatcher::CommandDispatcher dispatcher_;
     trt::core::board::BoardContext context_;
     trt::arduino::ArduinoFrameRuntime frame_runtime_;
+    trt::transports::I2cLinkTarget link_;
 #else
     trt::arduino::ArduinoSerialTransport transport_;
     trt::core::capabilities::CapabilityManager capabilities_;
@@ -134,6 +143,7 @@ class Runtime {
     trt::core::dispatcher::CommandDispatcher dispatcher_{registry_};
     trt::core::board::BoardContext context_;
     trt::arduino::ArduinoFrameRuntime frame_runtime_;
+    trt::transports::I2cLinkTarget link_;
 #endif
 };
 

@@ -267,7 +267,7 @@ def stage_sources():
         BUILD_ROOT / "src" / "application" / SKETCH.name,
     )
 
-    for source_directory in ("board", "capabilities", "dispatcher", "errors", "protocol", "services"):
+    for source_directory in ("board", "capabilities", "chain", "dispatcher", "errors", "protocol", "services"):
         shutil.copytree(
             ROOT / "trt-core" / "core" / source_directory,
             BUILD_ROOT / "src" / "core" / source_directory,

@@ -84,6 +84,10 @@ class Runtime {
         frame_runtime_.set_link(&link_);
         link_listening_ = true;
         chain_master_.add_port(1, i2c_);
+        if (trt_profile::kChainLinkEvents) {
+            frame_runtime_.set_link_events(true);
+            chain_master_.set_observer(&trt::stm32::Stm32FrameRuntime::on_link_event, &frame_runtime_);
+        }
     }
 
     std::shared_ptr<trt::stm32::Stm32UartTransport> transport_;

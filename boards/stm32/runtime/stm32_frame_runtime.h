@@ -4,6 +4,7 @@
 #include <stdint.h>
 
 #include "core/board/board_context.h"
+#include "core/chain/link_event.h"
 #include "core/dispatcher/command_dispatcher.h"
 #include "core/protocol/encoder.h"
 #include "core/protocol/parser.h"
@@ -39,6 +40,12 @@ class Stm32FrameRuntime {
     // True while a host frame is partly received (the chain master then leaves the I2C bus alone).
     bool receiving() const { return frame_length_ > 0; }
 
+    // Chaining diagnostics: send a CHAIN_LINK event to the host (USB serial) for every frame on the I2C
+    // link, from this board as slave and, through on_link_event, from the chain master.
+    void set_link_events(bool enabled) { link_events_ = enabled; }
+    void report_link(const core::chain::LinkEvent& event);
+    static void on_link_event(void* runtime, const core::chain::LinkEvent& event);
+
    private:
     void accept_byte(uint8_t value);
     void process_frame(const uint8_t* data, size_t length, transports::ITransport& reply_to);
@@ -56,6 +63,8 @@ class Stm32FrameRuntime {
     core::services::HwidMonitor hwid_monitor_;
     uint8_t frame_buffer_[kMaxFrameSize]{};
     size_t frame_length_ = 0;
+    bool link_events_ = false;
+    uint16_t event_sequence_ = 0;
 };
 
 }  // namespace stm32

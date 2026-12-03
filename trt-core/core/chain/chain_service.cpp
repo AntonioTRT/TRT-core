@@ -9,54 +9,8 @@ namespace trt {
 namespace core {
 namespace chain {
 
-namespace {
-
-using dispatcher::CommandResult;
 using protocol::CommandId;
 using protocol::ResponseId;
-
-void put_u16(std::vector<uint8_t>& out, uint16_t value) {
-    out.push_back(static_cast<uint8_t>(value >> 8U));
-    out.push_back(static_cast<uint8_t>(value & 0xFFU));
-}
-
-// CHAIN_ASSIGN_ID: the upstream master gives this board its TRT address (e.g. 202). Kept in RAM only.
-CommandResult assign_id(const protocol::Frame& frame, board::BoardContext& context) {
-    CommandResult result;
-    if (frame.payload.size() != 2) {
-        result.error = errors::ErrorCode::kInvalidFrame;
-        return result;
-    }
-    const uint16_t address = static_cast<uint16_t>((frame.payload[0] << 8U) | frame.payload[1]);
-    if (!context.chain().assign(address)) {
-        result.error = errors::ErrorCode::kInvalidFrame;  // NACK invalid argument: bad ID, or we are master
-        return result;
-    }
-    result.response_id = static_cast<uint16_t>(ResponseId::kAck);
-    return result;
-}
-
-// CHAIN_TOPOLOGY: this board's NodeRuntime, then the board on each occupied downstream port.
-CommandResult topology(const protocol::Frame&, board::BoardContext& context) {
-    CommandResult result;
-    const board::ChainState& chain = context.chain();
-    const board::NodeRuntime node = context.node();
-    result.payload.push_back(static_cast<uint8_t>(node.role));
-    result.payload.push_back(static_cast<uint8_t>(node.transport));
-    put_u16(result.payload, node.address);
-    put_u16(result.payload, node.parent);
-    for (uint8_t port = 1; port <= board::kMaxDownstreamPorts; ++port) {
-        const board::ChainNode& node = chain.downstream(port);
-        if (node.address != 0) {
-            result.payload.push_back(port);
-            put_u16(result.payload, node.address);
-            put_u16(result.payload, node.static_address);
-        }
-    }
-    return result;
-}
-
-}  // namespace
 
 // ---- I2cLinkMaster --------------------------------------------------------------------------------
 
@@ -102,6 +56,18 @@ void ChainMaster::add_port(uint8_t port, interfaces::II2c& bus) {
     Port& entry = ports_[port_count_++];
     entry.number = port;
     entry.bus = &bus;
+}
+
+void ChainMaster::set_observer(LinkObserver observer, void* user) {
+    observer_ = observer;
+    observer_user_ = user;
+}
+
+void ChainMaster::report(const Port& port, LinkDirection direction, LinkStatus status, uint16_t board_id,
+                         uint16_t command) {
+    if (observer_ != nullptr) {
+        observer_(observer_user_, LinkEvent{kLinkSideMaster, direction, status, port.number, board_id, command});
+    }
 }
 
 bool ChainMaster::poll(board::BoardContext& context) {
@@ -180,8 +146,12 @@ bool ChainMaster::send(Port& port, uint16_t board_id, uint16_t command, const st
     frame.payload = payload;
     I2cLinkMaster link(*port.bus, board::kChainLinkAddress);
     if (!link.write_frame(encoder_.encode(frame))) {
+        report(port, kLinkSent, kLinkNoAck, board_id, command);
         return false;
     }
+    report(port, kLinkSent, kLinkOk, board_id, command);
+    port.sent_board_id = board_id;
+    port.sent_command = command;
     port.deadline_ms = now + kChainReplyTimeoutMs;
     port.last_status_ms = now;
     return true;
@@ -189,6 +159,7 @@ bool ChainMaster::send(Port& port, uint16_t board_id, uint16_t command, const st
 
 int ChainMaster::take_reply(Port& port, uint32_t now, protocol::Frame& reply) {
     if (static_cast<int32_t>(now - port.deadline_ms) > 0) {
+        report(port, kLinkReceived, kLinkNoReply, port.sent_board_id, port.sent_command);
         return -1;
     }
     if (now - port.last_status_ms < kChainStatusPollMs) {
@@ -198,6 +169,7 @@ int ChainMaster::take_reply(Port& port, uint32_t now, protocol::Frame& reply) {
     I2cLinkMaster link(*port.bus, board::kChainLinkAddress);
     const int length = link.pending_length();
     if (length < 0) {
+        report(port, kLinkReceived, kLinkNoAck, port.sent_board_id, port.sent_command);
         return -1;
     }
     if (length == 0) {
@@ -205,13 +177,19 @@ int ChainMaster::take_reply(Port& port, uint32_t now, protocol::Frame& reply) {
     }
     std::vector<uint8_t> raw;
     if (!link.read_frame(static_cast<size_t>(length), raw)) {
+        report(port, kLinkReceived, kLinkNoAck, port.sent_board_id, port.sent_command);
         return -1;
     }
     const protocol::ParseResult parsed = parser_.parse(raw);
-    if (!parsed.ok || parsed.frame.seq_id != port.seq) {
-        return 0;  // stale or damaged: keep waiting until the deadline
+    if (!parsed.ok) {
+        report(port, kLinkReceived, kLinkBadFrame, 0, 0);
+        return 0;  // damaged: keep waiting until the deadline
+    }
+    if (parsed.frame.seq_id != port.seq) {
+        return 0;  // stale reply to an earlier request
     }
     reply = parsed.frame;
+    report(port, kLinkReceived, kLinkOk, reply.board_id, reply.command);
     return 1;
 }
 
@@ -228,10 +206,6 @@ bool ChainMaster::fail(Port& port, board::BoardContext& context) {
     return true;
 }
 
-void register_chain_commands(dispatcher::CommandRegistry& registry) {
-    registry.register_handler(static_cast<uint16_t>(CommandId::kChainAssignId), assign_id);
-    registry.register_handler(static_cast<uint16_t>(CommandId::kChainTopology), topology);
-}
 
 }  // namespace chain
 }  // namespace core

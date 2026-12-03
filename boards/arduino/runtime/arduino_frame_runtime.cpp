@@ -3,6 +3,7 @@
 #include <Arduino.h>
 
 #include "core/protocol/identifiers.h"
+#include "transports/i2c/i2c_link.h"
 
 namespace {
 
@@ -53,17 +54,27 @@ void ArduinoFrameRuntime::set_hwid_reader(core::services::HwidMonitor::Reader re
     hwid_monitor_ = core::services::HwidMonitor(reader, trt_now_ms);
 }
 
+void ArduinoFrameRuntime::set_link(transports::ITransport* link) { link_ = link; }
+
 void ArduinoFrameRuntime::poll() {
     uint8_t received[32]{};
     const size_t length = transport_.receive(received, sizeof(received));
     for (size_t index = 0; index < length; ++index) {
         accept_byte(received[index]);
     }
+    if (link_ != nullptr) {
+        // The link delivers whole frames (one I2C write each).
+        uint8_t frame[transports::kLinkMaxFrameSize];
+        const size_t frame_length = link_->receive(frame, sizeof(frame));
+        if (frame_length > 0) {
+            process_frame(frame, frame_length, *link_);
+        }
+    }
     // Presence indicator for TRT-cli `trt listen` (shared logic in core/services).
     if (hwid_monitor_.poll(context_)) {
         heartbeat_.send_now();  // report a changed HWID at once
     }
-    heartbeat_.poll(transport_, context_.info().board_id, context_.has_hwid(), context_.hwid());
+    heartbeat_.poll(transport_, context_.address(), context_.has_hwid(), context_.hwid());
 }
 
 void ArduinoFrameRuntime::accept_byte(uint8_t value) {
@@ -95,17 +106,17 @@ void ArduinoFrameRuntime::accept_byte(uint8_t value) {
         return;
     }
     if (frame_length_ == expected_length) {
-        process_frame();
+        process_frame(frame_buffer_, frame_length_, transport_);
         reset();
     }
 }
 
-void ArduinoFrameRuntime::process_frame() {
+void ArduinoFrameRuntime::process_frame(const uint8_t* data, size_t length, transports::ITransport& reply_to) {
 #if TRT_HAS_STL
-    const std::vector<uint8_t> raw(frame_buffer_, frame_buffer_ + frame_length_);
+    const std::vector<uint8_t> raw(data, data + length);
     const auto parsed = parser_.parse(raw);
 #else
-    const auto parsed = parser_.parse(frame_buffer_, frame_length_);
+    const auto parsed = parser_.parse(data, length);
 #endif
     if (!parsed.ok) {
 #if defined(TRT_ARDUINO_PROTOCOL_DEBUG)
@@ -113,20 +124,24 @@ void ArduinoFrameRuntime::process_frame() {
 #endif
         core::dispatcher::CommandResult result;
         result.error = core::errors::ErrorCode::kInvalidFrame;
-        send_result(0, result);
+        send_result(0, result, reply_to);
         return;
+    }
+    if (&reply_to == &transport_) {
+        context_.chain().note_host_session();  // a host talks to this board: it will not become a slave
     }
 #if defined(TRT_ARDUINO_PROTOCOL_DEBUG)
     log_packet("RX", parsed.frame.board_id, parsed.frame.seq_id, parsed.frame.command);
 #endif
-    send_result(parsed.frame.seq_id, dispatcher_.dispatch(parsed.frame, context_));
+    send_result(parsed.frame.seq_id, dispatcher_.dispatch(parsed.frame, context_), reply_to);
 }
 
-void ArduinoFrameRuntime::send_result(uint16_t sequence_id, const core::dispatcher::CommandResult& result) {
+void ArduinoFrameRuntime::send_result(uint16_t sequence_id, const core::dispatcher::CommandResult& result,
+                                      transports::ITransport& reply_to) {
     core::protocol::Frame response;
     response.sync = core::protocol::kSyncWord;
     response.version = core::protocol::kProtocolWireVersion;
-    response.board_id = context_.info().board_id;
+    response.board_id = context_.address();  // the assigned address once this board is a slave
     response.seq_id = sequence_id;
     response.crc16 = 0;
 
@@ -154,24 +169,24 @@ void ArduinoFrameRuntime::send_result(uint16_t sequence_id, const core::dispatch
 #if TRT_HAS_STL
     const auto encoded = encoder_.encode(response);
 #if defined(TRT_ARDUINO_PROTOCOL_DEBUG)
-    const bool sent = transport_.send(encoded.data(), encoded.size());
+    const bool sent = reply_to.send(encoded.data(), encoded.size());
     log_packet(sent ? "TX" : "TX_FAIL", response.board_id, response.seq_id, response.command);
 #else
-    transport_.send(encoded.data(), encoded.size());
+    reply_to.send(encoded.data(), encoded.size());
 #endif
 #else
     uint8_t encoded[kMaxFrameSize]{};
     size_t encoded_length = 0;
 #if defined(TRT_ARDUINO_PROTOCOL_DEBUG)
     if (encoder_.encode(response, encoded, sizeof(encoded), &encoded_length)) {
-        const bool sent = transport_.send(encoded, encoded_length);
+        const bool sent = reply_to.send(encoded, encoded_length);
         log_packet(sent ? "TX" : "TX_FAIL", response.board_id, response.seq_id, response.command);
     } else {
         Serial.println(F("[TRT] TX_ENCODE_FAIL"));
     }
 #else
     if (encoder_.encode(response, encoded, sizeof(encoded), &encoded_length)) {
-        transport_.send(encoded, encoded_length);
+        reply_to.send(encoded, encoded_length);
     }
 #endif
 #endif

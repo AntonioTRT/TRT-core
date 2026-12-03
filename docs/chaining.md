@@ -70,10 +70,18 @@ the extra clock read of the chain master made about 15 % of host requests fail. 
 NUCLEO-L073RZ with the master polling: 1000/1000 replies, 4 to 6 ms each (before: 2 of 300 lost even without
 chaining).
 
-Arduino and ESP32: they carry `ChainState` (always STANDALONE / UART) and compile the link target, but have no I2C
-link yet. Chain commands answer NACK unsupported there.
+Arduino Uno: **slave side only** (`boards/arduino/runtime/arduino_i2c_link.*`, Wire library, SDA = A4, SCL = A5). It
+listens at 0x10, accepts CHAIN_ASSIGN_ID, answers with the assigned address and reports SLAVE in CHAIN_TOPOLOGY. It
+cannot master a chain. Link frames are limited to the Uno's 64-byte frame size (Wire itself moves at most 32 bytes per
+transfer; discovery frames are 14-17 bytes). ESP32: carries `ChainState` (always STANDALONE / UART), no I2C link.
 
-## Wiring (NUCLEO-L073RZ)
+**Bench test, STM32 201 (master) + Uno (slave):** D14 ↔ A4 (SDA), D15 ↔ A5 (SCL), GND ↔ GND. Power the Uno from its
+USB only if the CLI never opens its port. `trt boards` / `trt discover` open every port: that resets the Uno
+(auto-reset on port open) and gives it a host session, so it then refuses to be a slave. Safer: power it from a USB
+charger or from the NUCLEO's 5V pin, and query only COM9. Within ~1 s, CHAIN_TOPOLOGY on 201 reads
+`01 00 00 C9 00 00 01 00 CA 00 65`: MASTER, port 1 → 202 (previously 101).
+
+## Wiring (NUCLEO-L073RZ; Uno pins in the bench test above)
 
 | Signal | Pin |
 |---|---|

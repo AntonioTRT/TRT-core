@@ -14,6 +14,7 @@ add_library(trt_core STATIC
     core/services/heartbeat_service.cpp
     core/services/hwid_monitor.cpp
     core/chain/chain_service.cpp
+    core/chain/chain_commands.cpp
     transports/i2c/i2c_link.cpp
     core/capabilities/capability_manager.cpp
     core/board/board_context.cpp

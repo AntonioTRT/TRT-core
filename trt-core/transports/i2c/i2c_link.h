@@ -3,6 +3,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "core/config/features.h"
 #include "transports/transport.h"
 
 // TRT over I2C, target (slave) side: TRT_CHAINING_SPEC_v0.1 section 14.1. TRT V0.1 frames travel
@@ -23,7 +24,8 @@ namespace transports {
 constexpr uint8_t kLinkRegStatus = 0x00;
 constexpr uint8_t kLinkRegRxFrame = 0x01;
 constexpr uint8_t kLinkRegTxFrame = 0x02;
-constexpr size_t kLinkMaxFrameSize = 128;  // spec 14.1, v0.1
+// Spec 14.1 (v0.1): 128 bytes, or less where the runtime's own frame limit is smaller (Uno: 64).
+constexpr size_t kLinkMaxFrameSize = TRT_MAX_FRAME_SIZE < 128 ? TRT_MAX_FRAME_SIZE : 128;
 
 class I2cLinkTarget : public ITransport {
    public:
@@ -37,6 +39,9 @@ class I2cLinkTarget : public ITransport {
     void on_start(bool master_reads);
     void on_byte_written(uint8_t value);
     uint8_t next_byte_to_read();
+    // Bytes the current read can return (after on_start(true)): 2 for LINK_STATUS, the pending frame
+    // length for RX_FRAME. For target drivers that must hand over the whole reply at once (Arduino Wire).
+    size_t read_length() const;
     void on_stop();
 
    private:

@@ -127,6 +127,12 @@ void Stm32FrameRuntime::accept_byte(uint8_t value) {
 void Stm32FrameRuntime::process_frame(const uint8_t* data, size_t length, transports::ITransport& reply_to) {
     const std::vector<uint8_t> raw(data, data + length);
     const auto parsed = parser_.parse(raw);
+    if (link_ != nullptr && &reply_to == link_) {
+        report_link({core::chain::kLinkSideSlave, core::chain::kLinkReceived,
+                     parsed.ok ? core::chain::kLinkOk : core::chain::kLinkBadFrame, 0,
+                     parsed.ok ? parsed.frame.board_id : static_cast<uint16_t>(0),
+                     parsed.ok ? parsed.frame.command : static_cast<uint16_t>(0)});
+    }
     if (!parsed.ok) {
         core::dispatcher::CommandResult result;
         result.error = core::errors::ErrorCode::kInvalidFrame;
@@ -159,6 +165,34 @@ void Stm32FrameRuntime::send_result(uint16_t sequence_id, const core::dispatcher
 
     const auto encoded = encoder_.encode(response);
     reply_to.send(encoded.data(), encoded.size());
+    if (link_ != nullptr && &reply_to == link_) {
+        // Handed to the link; the master collects it with its next RX_FRAME read.
+        report_link({core::chain::kLinkSideSlave, core::chain::kLinkSent, core::chain::kLinkOk, 0,
+                     response.board_id, response.command});
+    }
+}
+
+void Stm32FrameRuntime::on_link_event(void* runtime, const core::chain::LinkEvent& event) {
+    static_cast<Stm32FrameRuntime*>(runtime)->report_link(event);
+}
+
+void Stm32FrameRuntime::report_link(const core::chain::LinkEvent& event) {
+    if (!link_events_) {
+        return;
+    }
+    uint8_t payload[core::chain::kLinkEventPayloadSize];
+    core::chain::encode_link_event(event, payload);
+    core::protocol::Frame frame;
+    frame.sync = core::protocol::kSyncWord;
+    frame.version = core::protocol::kProtocolWireVersion;
+    frame.flags = core::protocol::kFlagEvent;
+    frame.board_id = context_.address();
+    frame.seq_id = ++event_sequence_;
+    frame.command = static_cast<uint16_t>(core::protocol::EventId::kChainLink);
+    frame.payload.assign(payload, payload + sizeof(payload));
+    frame.crc16 = 0;
+    const auto encoded = encoder_.encode(frame);
+    transport_.send(encoded.data(), encoded.size());
 }
 
 void Stm32FrameRuntime::reset() { frame_length_ = 0; }

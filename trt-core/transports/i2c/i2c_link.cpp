@@ -88,6 +88,13 @@ uint8_t I2cLinkTarget::next_byte_to_read() {
     return 0xFF;
 }
 
+size_t I2cLinkTarget::read_length() const {
+    if (reg_ == kLinkRegStatus) {
+        return 2;
+    }
+    return reg_ == kLinkRegRxFrame && tx_ready_ ? tx_length_ : 0;
+}
+
 void I2cLinkTarget::on_stop() {
     if (reading_) {
         if (reg_ == kLinkRegRxFrame && tx_ready_ && read_index_ >= tx_length_) {

@@ -27,13 +27,19 @@ class ArduinoFrameRuntime {
     // Re-read the HWID while running (one raw sample of the ID lines; pins set up at boot).
     void set_hwid_reader(core::services::HwidMonitor::Reader reader);
 
+    // Chain link to an upstream master (I2C). Its frames go through the same parser and dispatcher and
+    // are answered on the link. Same behaviour as the STM32 runtime.
+    void set_link(transports::ITransport* link);
+
    private:
     void accept_byte(uint8_t value);
-    void process_frame();
-    void send_result(uint16_t sequence_id, const core::dispatcher::CommandResult& result);
+    void process_frame(const uint8_t* data, size_t length, transports::ITransport& reply_to);
+    void send_result(uint16_t sequence_id, const core::dispatcher::CommandResult& result,
+                     transports::ITransport& reply_to);
     void reset();
 
     transports::ITransport& transport_;
+    transports::ITransport* link_ = nullptr;
     core::dispatcher::CommandDispatcher& dispatcher_;
     core::board::BoardContext& context_;
     core::protocol::ProtocolParser parser_;
