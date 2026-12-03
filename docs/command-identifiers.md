@@ -35,9 +35,11 @@ Read-only commands appended above the V0.1 mandatory set. They report informatio
 
 The other values a host may want are already served by the V0.1 commands: firmware version (FW_VERSION), hardware revision (BOARD_VERSION), build identifier (BUILD_ID), capabilities (CAPABILITIES), status (STATUS), and the INFO fields (board name, revision, firmware, protocol, serial placeholder, board family). Board ID is in every frame header. The transport is known to the host and is not a firmware query. Build date and build time are not available in TRT-Core and are not reported.
 
-## Chain Management (Phase 1)
+## Chain Management
 
-Range 0x0020-0x003F is reserved for chain and module management (TRT_CHAINING_SPEC_v0.1, section 18). Phase 1 uses two identifiers; see `chaining.md`. Runtimes without an I2C link answer NACK ERROR_UNSUPPORTED_COMMAND.
+Range 0x0020-0x003F is reserved for chain and module management (TRT_CHAINING_SPEC_v0.1, section 18). Two identifiers are used; see `chaining.md`. Runtimes without an I2C link answer NACK ERROR_UNSUPPORTED_COMMAND.
+
+Commands for a chained board need no identifier of their own: the host sends the normal command with the chained address as BOARD_ID (e.g. HWID to 202) to the master's serial port; the master forwards it over I2C and returns the reply unchanged, or NACK ERROR_TIMEOUT (0x0005) with BOARD_ID 202 when the chained board does not answer within 100 ms.
 
 | ID (hex) | Name | Direction | Payload / reply |
 |---|---|---|---|
@@ -53,7 +55,10 @@ BOARD_ID 0xFFFF (reserved for broadcast) addresses "whichever board is on this l
 | 0x8001 | ACK | Board -> Host | Response |
 | 0x8002 | NACK | Board -> Host | Response |
 | 0x8003 | DATA | Board -> Host | Response |
-| 0x9001 | HEARTBEAT | Board -> Host | Event, sent with FLAGS `0x02`; not a reply to any request. See `event-system.md`. |
+| 0x9001 | HEARTBEAT | Board -> Host | Event, sent with FLAGS `0x02`; not a reply to any request. See `event-system.md`. A chain master also sends one in its chained board's name (BOARD_ID 202) each time that board answers its presence check: the CLI shows it as BEAT (`chaining.md`). |
+| 0x9002 | TOPOLOGY_CHANGED | Board -> Host | Reserved by TRT_CHAINING_SPEC_v0.1; not sent yet. |
+| 0x9003 | MODULE_EVENT | Board -> Host | Reserved by TRT_CHAINING_SPEC_v0.1; not sent yet. |
+| 0x9004 | CHAIN_LINK | Board -> Host | Event, chaining diagnostics: one TRT frame moved over the I2C link. Payload 8 bytes: side (0 master, 1 slave), direction (0 sent, 1 received), status (0 ok, 1 no ACK on I2C, 2 no reply in time, 3 damaged frame), port, BOARD_ID (2) and COMMAND (2) of that frame. STM32, `kChainLinkEvents`. Shown by `trt listen-verbose`. |
 
 HEARTBEAT is a runtime presence indicator. It does not replace discovery (FW_VERSION, BOARD_VERSION, CAPABILITIES, BUILD_ID).
 

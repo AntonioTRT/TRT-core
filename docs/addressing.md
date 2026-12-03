@@ -60,12 +60,12 @@ per occupied port: port (1), assigned address (2), previous address (2). TRT-CLI
 and the `Transport` column of `trt boards` / `trt discover` / `trt listen` shows the serial port for UART boards and
 `I2C` for chained ones.
 
-## How Phase 2 builds on it
+## How chaining uses it
 
 | Area | Uses |
 |---|---|
-| Discovery | CLI reads CHAIN_TOPOLOGY from each UART board; every `downstream` entry becomes a `BoardSummary` with transport I2C, parent = that board, reached over the parent's port |
-| Remote commands | Master: a frame whose BOARD_ID is in its downstream table goes to that port; the reply already carries the chained address. CLI: sends to the parent's serial port with the chained address. No new command set |
-| Heartbeat | A slave already sends its heartbeat with its assigned address; the master forwards it. The CLI labels it I2C because the address is in the parent's topology (`is_chained_address` as a fallback) |
+| Discovery (implemented) | CLI reads CHAIN_TOPOLOGY from each STM32 board; every `downstream` entry is probed through it and becomes a `BoardSummary` with transport I2C, parent = that board, reached over the parent's port |
+| Remote commands (implemented, one hop) | Master: a frame whose BOARD_ID is in its downstream table goes to that port; the reply already carries the chained address. CLI: sends to the parent's serial port with the chained address. No new command set |
+| BEAT (implemented) | The master sends a heartbeat in the chained board's name each time it answers the once-per-second presence check over I2C. The CLI shows it as `BEAT` with Transport `I2C 0x10` (`is_chained_address`) |
 | Board info | `NodeRuntime` gives the Address / Role / Transport / Parent block |
 | Update | `trt board update 202` resolves 202 → parent 201 → port; firmware forwarding over I2C is a later phase |

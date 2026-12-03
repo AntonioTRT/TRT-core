@@ -18,6 +18,7 @@ This document defines the strict separation between host-issued commands and boa
 - Purpose: report observed runtime facts and transitions
 - Examples: ENCODER_ROTATED, BUTTON_CLICKED, TEMPERATURE_WARNING
 - Implemented today: HEARTBEAT (FLAGS `0x02`, COMMAND `0x9001`, about once per second). It is a runtime presence indicator and does not replace discovery. See `event-system.md`.
+- Chaining (STM32): CHAIN_LINK (`0x9004`) diagnostics events, and a chain master's heartbeats in its chained board's name (BEAT). Host frames addressed to a chained board (e.g. 202) are forwarded by the master over I2C. See `chaining.md`.
 
 ## Design Rule
 
