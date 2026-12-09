@@ -1,5 +1,8 @@
 # TRT Simulator Architecture
 
+> Status: **ACTIVE** - protocol validation target (`trt-core/simulator/`).
+
+
 ## Purpose
 
 The simulator is the first official TRT device implementation target for protocol validation phase.

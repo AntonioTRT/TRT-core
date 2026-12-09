@@ -168,7 +168,7 @@ same bit order and polarity (VCC = 1, open / GND = 0); (3) the `mode_<ID>_<name>
 | Status LED pin | LD2 (PA5) | D13 | Board-specific / none |
 
 The future TRT carrier (STM32G474) reads the HWID on PC0-PC3 of the board-to-board connector with
-10 kOhm pull-downs on the carrier (`HWDD.md` in `trt_docs`); the NUCLEO-L073RZ is the development
+10 kOhm pull-downs on the carrier (`TRT-Docs/08_Deliverables/HWDD.md` in `trt_docs`); the NUCLEO-L073RZ is the development
 carrier with the HWID on Arduino pins D3-D6.
 
 ### Per-mode feasibility

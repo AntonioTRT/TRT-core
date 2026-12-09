@@ -1,5 +1,8 @@
 # TRT-core Configuration Architecture
 
+> Status: **ACTIVE (design) / PLANNED** - compile-time defaults are implemented; persistent configuration and the host configuration API below are **PLANNED**, not implemented.
+
+
 ## Purpose
 
 Configuration is the single source of truth for runtime behavior. TRT-core must avoid hardcoded behavior spread across services and state logic.

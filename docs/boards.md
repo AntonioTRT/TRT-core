@@ -1,5 +1,8 @@
 # Board Porting Guide
 
+> Status: **ACTIVE (summary)** - short porting overview; the exact requirements are in [porting-guide.md](porting-guide.md).
+
+
 This document describes how to port TRT-core to a new board family while preserving shared runtime architecture.
 
 ## Porting Goal

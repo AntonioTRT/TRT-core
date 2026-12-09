@@ -1,5 +1,8 @@
 # RP2040 Board Family Integration
 
+> Status: **PLANNED** - reserved integration boundary; no RP2040 runtime exists yet (see [../../docs/porting-guide.md](../../docs/porting-guide.md)).
+
+
 This directory is the integration boundary for RP2040 board variants that run TRT-core.
 
 Integration responsibilities:

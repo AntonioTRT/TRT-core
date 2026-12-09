@@ -1,5 +1,8 @@
 # TRT Core Upload Workflow
 
+> Status: **ACTIVE / LEGACY** - `upload.py` builds and uploads Arduino and ESP32 projects (the `mode_<ID>_<name>` path is current; the sketch upload without `--mode` is legacy). STM32 uses the CLI / CMake / STM32CubeIDE flow ([../docs/stm32-modes.md](../docs/stm32-modes.md)).
+
+
 For the legacy sketch upload, configure the constants at the top of `upload.py`, then run:
 
 ```powershell

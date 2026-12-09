@@ -1,5 +1,8 @@
 # TRT Protocol V0.1 Readiness Checklist
 
+> Status: **OBSOLETE (historical)** - pre-implementation gate for V0.1; the protocol is frozen and implemented ([../protocol.md](../protocol.md)). Kept for traceability.
+
+
 Use this checklist before starting real hardware firmware implementation.
 
 ## Specification Freeze

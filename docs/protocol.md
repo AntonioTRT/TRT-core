@@ -27,7 +27,7 @@ No peripheral control commands are part of V0.1.
 4. Error IDs: docs/error-model.md
 5. Mandatory command semantics: docs/commands-v0.1.md
 6. Simulator behavior: docs/simulator.md
-7. Readiness gates: docs/protocol-readiness-checklist.md
+7. Readiness gates (historical): docs/archive/protocol-readiness-checklist.md
 
 ## Compatibility Rules
 
