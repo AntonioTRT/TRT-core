@@ -34,7 +34,7 @@ target_link_libraries(trt_simulator PUBLIC trt_core)
 add_executable(trt_simulator_app simulator/main.cpp)
 target_link_libraries(trt_simulator_app PRIVATE trt_simulator)
 
-add_executable(trt_simulator_example examples/simulator/protocol_walkthrough.cpp)
+add_executable(trt_simulator_example ../TRT-simulator/protocol_walkthrough.cpp)
 target_link_libraries(trt_simulator_example PRIVATE trt_simulator)
 
 add_executable(trt_tests tests/simulator_protocol_tests.cpp)
