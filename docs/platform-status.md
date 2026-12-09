@@ -1,6 +1,6 @@
 # Platform status and cross-platform architecture
 
-> Version 1.0.0 milestone (2026-11-26): STM32 validated end to end (HWID, modes, `trt board update`, MATCH / MISMATCH). Arduino Uno is validated (including the I2C chaining slave side, see `chaining.md`); the per-platform table and the compile note at the end of this document record the older, more conservative evidence and are kept as written. ESP32 is not yet on the mode architecture; see `release-1.0-readiness.md`.
+> Version 1.0.0 milestone (2026-11-26): STM32 validated end to end (HWID, modes, `trt board update`, MATCH / MISMATCH). Arduino Uno was validated on hardware at the 2026-09-08 milestone; its current runtime (Base Mode, HWID, and the I2C chaining slave side, see `chaining.md`) is implemented in source but has no recorded hardware re-validation (see the per-platform table and the compile note at the end of this document). ESP32 is not yet on the mode architecture; see `release-1.0-readiness.md`.
 
 State of the repository today. For the wire format see `protocol-v0.1-wire-format.md`, for commands `commands-v0.1.md`, for heartbeat `event-system.md`, for the mode architecture `modes.md`, for STM32 modes `stm32-modes.md`, for HWID and the update workflow `hwid-and-firmware-update.md`, for the Version 1.0.0 milestone and its reservations `release-1.0-readiness.md`.
 
