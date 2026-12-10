@@ -46,6 +46,8 @@ Commands for a chained board need no identifier of their own: the host sends the
 | 0x0020 | CHAIN_ASSIGN_ID | Master -> Slave (I2C link) | Request: 2 bytes, big-endian chained TRT address x02..x09 (e.g. 202; `addressing.md`). The slave answers with it as BOARD_ID from then on. ACK when taken; NACK ERROR_INVALID_ARGUMENT for any other address or when the receiver has a host session |
 | 0x0021 | CHAIN_TOPOLOGY | Host -> Board | DATA, read-only: role (1 byte: 0 STANDALONE, 1 MASTER, 2 SLAVE), transport (1 byte: 0 UART, 1 I2C), TRT address (2), parent address (2, 0 = none), then per occupied downstream port: port (1), assigned TRT address (2), the board's previous address (2) |
 
+| 0x0030 | MODE_COMMAND | Host -> Board | Mode-specific command. Payload: mode ID (1 byte), op (1), arguments. ACK, DATA or NACK from the installed mode; NACK unsupported command when the mode registered no handler or its HWID does not match. Used by `mode_0013_ledctl` (`modes.md`). STM32 only. |
+
 BOARD_ID 0xFFFF (reserved for broadcast) addresses "whichever board is on this link": the master's discovery PING uses it before the slave has an address. It never appears at the CLI.
 
 ## Response and Event Identifiers

@@ -41,7 +41,7 @@ Related: `hwid-and-firmware-update.md` (terminology, status display, `trt board 
 | `1010` | `mode_0010_digitalread` | Experimental: digital signal reader | L476RG only |
 | `1011` | `mode_0011_pwmgen` | Experimental: PWM generator | L476RG only |
 | `1100` | `mode_0012_blink` | Blink / test - experimental range, **never in production** | Implemented (toggles LD2) |
-| `1101` | - | Experimental / custom | - |
+| `1101` | `mode_0013_ledctl` | Experimental: LED control by host command (L476RG only) | See below |
 | `1110` | - | Factory test fixture | - |
 | `1111` | - | Fault or invalid (all lines high) | - |
 
@@ -77,8 +77,8 @@ main()  ->  launcher_init()   hwid_read(); TRT-Core setup (Base Mode); mode_init
 
 ## Experimental modes 0008-0011 (NUCLEO-L476RG)
 
-Only HWID 13 is free in the experimental range (12-13) and 12 is blink, so these four modes were put on the
-reserved codes 8-11 by decision of the project owner. **The IDs are provisional and may be renumbered**; the
+The experimental range (12-13) had one free code, so these four modes were put on the
+reserved codes 8-11 by decision of the project owner (13 was then used by mode 0013). **The IDs are provisional and may be renumbered**; the
 ID lives in `mode_selector.h`, the file name and `mode_name`. Build with `trt build stm32 <mode> --board nucleo-l476rg`;
 on the L073RZ they stop with a `#error` (peripherals differ). Arduino and ESP32 are unaffected (no mode there).
 Pins are constants at the top of each file ("PIN CONFIGURATION" section). Not used by any of them: PA2/PA3
@@ -96,6 +96,41 @@ Reporting uses the existing event channel, not a new protocol: **MODULE_EVENT 0x
 sent by these modes), FLAGS `0x02`, BOARD_ID = the board, payload = mode ID + data. The heartbeat (0x9001)
 is unchanged. `trt listen` shows it as an unknown event with its payload. The CLI's `RESERVED_HWID` table
 still lists 8-11 as reserved; it is not used for blocking anything.
+
+## Experimental mode 0013: LED control by TRT command (NUCLEO-L476RG)
+
+Reference implementation of a **mode-specific command**: `TRT-CLI -> protocol -> TRT-Core dispatcher -> installed
+mode -> LED GPIO`. HWID `1101` (the one free experimental code). Source: `modes/mode_0013_ledctl.c`; build with
+`trt build stm32 mode_0013_ledctl --board nucleo-l476rg` (L073RZ: `#error`).
+
+- **Pin:** LED = PA5 (LD2, TIM2_CH1 AF1), constants at the top of the file. 0 % = off, 100 % = on, else 1 kHz PWM.
+- **Mechanism:** MODE_COMMAND `0x0030`, payload = mode ID `13`, op, optional argument. TRT-Core only forwards it
+  when the installed mode called `trt_runtime_set_mode_command()` from `mode_init()` (no other mode does:
+  they answer NACK unsupported command). Handler contract: `trt_runtime.h`.
+- **Commands** (CLI syntax `trt board <command> ADDRESS`):
+
+| CLI | op / argument | Reply |
+|---|---|---|
+| `led-on` | 1 | ACK |
+| `led-off` | 2 | ACK |
+| `led-pwm ADDRESS 50` | 3, percent 0-100 | ACK; NACK invalid argument above 100 |
+| `led-status` | 4 | DATA, 1 byte level 0-100 |
+| `reset` | 5 | ACK, then saved state cleared, LED off, MCU reboots ~30 ms later |
+
+  Unknown op or wrong length: NACK invalid argument (0x0003). HWID read from the hardware is not 13 (MISMATCH),
+  or the payload names another mode: NACK unsupported command (0x0002), nothing executed.
+- **Persistence:** the level is stored in RTC backup registers BKP0R/BKP1R (magic, level, complement) and restored
+  by `mode_init()`. They survive software resets and NRST, not power loss (no VBAT battery). Default (nothing
+  saved, power-up, reset, update): LED off. A reboot by itself never clears it; only the `reset` op, a MISMATCH or
+  a power loss does.
+- **Reset:** TRT-Core has **no real reset command** (`trt board reset` was simulator-only and is refused on real
+  boards). The only integration is this mode's op 5; the CLI sends it when the installed mode is
+  `mode_0013_ledctl`, any other board keeps the refusal. The global reset is unchanged.
+- **Update:** a reflash does not touch the backup registers, so the firmware clears the saved state at boot and
+  whenever the running HWID is not 13. `trt board update` only flashes on MISMATCH, hence it always finds the
+  state already cleared; the new image starts with the LED off. A MATCH needs no update and keeps its state.
+- **Bench setup:** the HWID pins must read `1101`: D6, D5 and D3 to 3V3, D4 open or GND (`trt board hwid-pins`).
+- **Status:** builds on the L476RG; **not yet validated on hardware**.
 
 ## Base Mode (0000)
 
