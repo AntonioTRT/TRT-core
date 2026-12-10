@@ -14,7 +14,7 @@
 // builds an image that runs Base Mode alone.
 //
 // HWID codes without a mode: 0001 self-describing module (read its descriptor), 0008-0011 reserved
-// families (now used by the experimental L476 modes below), 0013 experimental, 0014 factory test fixture, 0015 fault / invalid (all lines high).
+// families (now used by the experimental L476 modes below), 0014 factory test fixture, 0015 fault / invalid (all lines high).
 
 #define MODE_0000_BASE         0   // HWID 0000  Base Mode: no daughter board, recovery / maintenance
 #define MODE_0002_ANALOG       2   // HWID 0010  Analog family: DAC1 / PA4 pulse train
@@ -29,6 +29,7 @@
 #define MODE_0010_DIGITALREAD  10  // HWID 1010  Digital signal reader (button-triggered capture)
 #define MODE_0011_PWMGEN       11  // HWID 1011  PWM generator controlled by a potentiometer
 #define MODE_0012_BLINK        12  // HWID 1100  Blink / test (experimental range: never in production)
+#define MODE_0013_LEDCTL       13  // HWID 1101  LED control by TRT command, state kept across resets (L476RG only)
 
 #ifndef ACTIVE_MODE
 #define ACTIVE_MODE MODE_0012_BLINK

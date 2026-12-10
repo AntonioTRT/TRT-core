@@ -30,6 +30,9 @@ enum class CommandId : uint16_t {
     kChainTopology = 0x0021,  // host -> board, read-only. DATA: role (1: 0 standalone, 1 master, 2 slave),
                               // transport (1: 0 UART, 1 I2C), address (2), parent (2, 0 = none), then per
                               // occupied downstream port: port (1), assigned address (2), previous address (2)
+    kModeCommand = 0x0030,    // host -> board. Mode-specific command (module management range). Payload: mode ID
+                              // (1), then mode-defined bytes. Answered only when the installed mode registered a
+                              // handler (trt_runtime_set_mode_command); otherwise NACK unsupported command
 };
 
 // BOARD_ID that addresses "whichever board is on this link" (spec section 13: 0xFFFF broadcast).
