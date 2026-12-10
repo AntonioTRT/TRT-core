@@ -55,6 +55,8 @@ class Stm32FrameRuntime {
         forwarder_ = forwarder;
         forwarder_user_ = user;
     }
+    // A mode reports an event to the host: MODULE_EVENT frame, payload = mode ID + data (at most 8 bytes).
+    void report_module_event(uint8_t mode_id, const uint8_t* data, size_t length);
     void report_link(const core::chain::LinkEvent& event);
     static void on_link_event(void* runtime, const core::chain::LinkEvent& event);
 

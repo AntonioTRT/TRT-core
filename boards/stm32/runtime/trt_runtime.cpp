@@ -73,6 +73,10 @@ class Runtime {
         }
     }
 
+    void module_event(uint8_t mode_id, const uint8_t* data, uint8_t length) {
+        frame_runtime_.report_module_event(mode_id, data, length);
+    }
+
    private:
     // Chaining, Phase 1: until a host frame arrives the board (STANDALONE) listens as I2C target at the
     // link address for a master's discovery PING and CHAIN_ASSIGN_ID (then it is a SLAVE).
@@ -133,6 +137,10 @@ void trt_runtime_set_hwid(uint16_t hwid) {
 }
 
 void trt_runtime_set_hwid_reader(uint16_t (*reader)(void)) { g_hwid_reader = reader; }
+
+void trt_runtime_send_module_event(uint8_t mode_id, const uint8_t* data, uint8_t length) {
+    runtime().module_event(mode_id, data, length);
+}
 
 void trt_runtime_setup() { runtime().setup(); }
 

@@ -21,6 +21,10 @@ void trt_runtime_set_hwid(uint16_t hwid);
 // is reported without a reset). Optional; call before trt_runtime_setup().
 void trt_runtime_set_hwid_reader(uint16_t (*reader)(void));
 
+// A mode reports an event to the host (MODULE_EVENT 0x9003, payload = mode ID + up to 8 data bytes).
+// Same event channel as the heartbeat; the heartbeat itself is unchanged. Blocks ~1.5 ms (UART send).
+void trt_runtime_send_module_event(uint8_t mode_id, const uint8_t* data, uint8_t length);
+
 void trt_runtime_setup(void);
 void trt_runtime_poll(void);
 

@@ -14,7 +14,7 @@
 // builds an image that runs Base Mode alone.
 //
 // HWID codes without a mode: 0001 self-describing module (read its descriptor), 0008-0011 reserved
-// families, 0013 experimental, 0014 factory test fixture, 0015 fault / invalid (all lines high).
+// families (now used by the experimental L476 modes below), 0013 experimental, 0014 factory test fixture, 0015 fault / invalid (all lines high).
 
 #define MODE_0000_BASE         0   // HWID 0000  Base Mode: no daughter board, recovery / maintenance
 #define MODE_0002_ANALOG       2   // HWID 0010  Analog family: DAC1 / PA4 pulse train
@@ -23,6 +23,11 @@
 #define MODE_0005_DISPLAY_I2C  5   // HWID 0101  I2C display, OLED (placeholder)
 #define MODE_0006_DISPLAY_SPI  6   // HWID 0110  SPI display, TFT (placeholder)
 #define MODE_0007_LED          7   // HWID 0111  Addressable LED, rings and strips (placeholder)
+// Experimental modes on reserved HWID codes 8-11 (NUCLEO-L476RG only; IDs provisional, may be renumbered).
+#define MODE_0008_SIGGEN       8   // HWID 1000  Signal generator: DAC + encoder
+#define MODE_0009_NEOPIXEL     9   // HWID 1001  NeoPixel (WS2812) matrix controller
+#define MODE_0010_DIGITALREAD  10  // HWID 1010  Digital signal reader (button-triggered capture)
+#define MODE_0011_PWMGEN       11  // HWID 1011  PWM generator controlled by a potentiometer
 #define MODE_0012_BLINK        12  // HWID 1100  Blink / test (experimental range: never in production)
 
 #ifndef ACTIVE_MODE
