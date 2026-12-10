@@ -258,6 +258,24 @@ void Stm32FrameRuntime::report_link(const core::chain::LinkEvent& event) {
     transport_.send(encoded.data(), encoded.size());
 }
 
+void Stm32FrameRuntime::report_module_event(uint8_t mode_id, const uint8_t* data, size_t length) {
+    if (length > 8) {
+        return;
+    }
+    core::protocol::Frame frame;
+    frame.sync = core::protocol::kSyncWord;
+    frame.version = core::protocol::kProtocolWireVersion;
+    frame.flags = core::protocol::kFlagEvent;
+    frame.board_id = context_.address();
+    frame.seq_id = ++event_sequence_;
+    frame.command = static_cast<uint16_t>(core::protocol::EventId::kModuleEvent);
+    frame.payload.push_back(mode_id);
+    frame.payload.insert(frame.payload.end(), data, data + length);
+    frame.crc16 = 0;
+    const auto encoded = encoder_.encode(frame);
+    transport_.send(encoded.data(), encoded.size());
+}
+
 void Stm32FrameRuntime::reset() { frame_length_ = 0; }
 
 }  // namespace stm32

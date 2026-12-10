@@ -1,6 +1,6 @@
 # STM32 TRT-Core Integration Plan
 
-> **Status: implemented. This is the original plan; its "Current ..." sections describe the state before integration and are no longer accurate.** For what exists today see [platform-status.md](platform-status.md) and [stm32-modes.md](stm32-modes.md).
+> **Status: OBSOLETE (historical) - implemented. This is the original plan; its "Current ..." sections describe the state before integration and are no longer accurate.** For what exists today see [platform-status.md](../platform-status.md) and [stm32-modes.md](../stm32-modes.md).
 
 ## Current TRT-Core State
 
@@ -27,10 +27,10 @@ STM32CubeIDE is the only validated build/flash/debug environment for this hardwa
 
 ## What Parts Are Already Shared
 
-- Protocol: frame layout, command/response/error identifiers, payload formats (`docs/protocol.md`, `docs/commands-v0.1.md`).
+- Protocol: frame layout, command/response/error identifiers, payload formats (`../protocol.md`, `../commands-v0.1.md`).
 - Command handlers: GET_VERSION, GET_ID, GET_CAPABILITIES, GET_BUILD_ID and the rest of the mandatory V0.1 set, implemented once in `trt-core/core/services/system_service.cpp`.
 - Core abstractions: `ITransport`, `BoardContext`, `CommandDispatcher`/`CommandRegistry`, `CapabilityManager`, `ModuleManager`, peripheral interfaces (`interfaces/*.h`).
-- Feature-flag model: `docs/portability.md`'s target matrix already places STM32 in the full-STL/full-runtime bucket, the same bucket as ESP32 and the simulator — no AVR-style static-memory work is needed for STM32.
+- Feature-flag model: `../portability.md`'s target matrix already places STM32 in the full-STL/full-runtime bucket, the same bucket as ESP32 and the simulator — no AVR-style static-memory work is needed for STM32.
 
 ## What Parts Still Need Implementation
 
@@ -46,5 +46,5 @@ STM32CubeIDE is the only validated build/flash/debug environment for this hardwa
 2. Add `boards/stm32/runtime/` (mirroring `boards/arduino/runtime/`) with the transport, frame-runtime, and `trt_runtime_setup()/poll()`.
 3. Wire a new mode slot in the existing CubeIDE project (`TRT-stm32/am modulation/`) whose `launcher_init()`/`launcher_loop()` call into `trt_runtime_setup()/poll()`, and reference `trt-core`'s existing sources from that project's `CMakeLists.txt`.
 4. Bring commands up in order: PING → BOARD_VERSION/FW_VERSION → INFO/STATUS → CAPABILITIES → unknown-command NACK path.
-5. Validate cross-family parity against the Arduino and simulator implementations, per `docs/protocol.md`.
+5. Validate cross-family parity against the Arduino and simulator implementations, per `../protocol.md`.
 6. Leave `tools/upload.py` and the Arduino/PlatformIO pipeline untouched; do not attempt to make it drive STM32CubeIDE builds.

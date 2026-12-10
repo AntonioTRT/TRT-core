@@ -1,5 +1,8 @@
 # ESP32 Board Family Integration
 
+> Status: **ACTIVE (partial)** - existing discovery-only runtime (address 301). Mode architecture, HWID, `trt board update`, I2C chaining and peripheral support are **PLANNED** (ESP32 integration pending); see [../../docs/platform-status.md](../../docs/platform-status.md).
+
+
 This directory is the integration boundary for ESP32 board variants that run TRT-core.
 
 Integration responsibilities:

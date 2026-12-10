@@ -33,6 +33,9 @@ enum class CommandId : uint16_t {
     kChainTopology = 0x0021,  // host -> board, read-only. DATA: role (1: 0 standalone, 1 master, 2 slave),
                               // transport (1: 0 UART, 1 I2C), address (2), parent (2, 0 = none), then per
                               // occupied downstream port: port (1), assigned address (2), previous address (2)
+    kModeCommand = 0x0030,    // host -> board. Mode-specific command (module management range). Payload: mode ID
+                              // (1), then mode-defined bytes. Answered only when the installed mode registered a
+                              // handler (trt_runtime_set_mode_command); otherwise NACK unsupported command
 };
 
 // BOARD_ID that addresses "whichever board is on this link" (spec section 13: 0xFFFF broadcast).
@@ -50,7 +53,9 @@ constexpr uint8_t kFlagEvent = 0x02;
 // Board -> host event identifiers (0x9000 range, separate from commands and responses).
 enum class EventId : uint16_t {
     kHeartbeat = 0x9001,  // optional HWID payload: 2-byte big-endian hardware ID
-    // 0x9002 TOPOLOGY_CHANGED and 0x9003 MODULE_EVENT are reserved by TRT_CHAINING_SPEC_v0.1.
+    // 0x9002 TOPOLOGY_CHANGED is reserved by TRT_CHAINING_SPEC_v0.1.
+    kModuleEvent = 0x9003,  // MODULE_EVENT (spec-reserved): a mode reports something. Payload: mode ID (1 byte),
+                            // then mode-defined bytes (see docs/modes.md, experimental modes 0009-0011 and 0016)
     kChainLink = 0x9004,  // chaining diagnostics: one TRT frame moved over the I2C link (core/chain/link_event.h).
                           // Payload 8 bytes: side (0 master, 1 slave), direction (0 sent, 1 received),
                           // status (0 ok, 1 no ACK on I2C, 2 no reply in time, 3 damaged frame), port,

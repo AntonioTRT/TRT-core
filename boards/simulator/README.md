@@ -1,5 +1,8 @@
 # Simulator Integration Target
 
+> Status: **ACTIVE** - the implementation lives in `trt-core/simulator/`.
+
+
 The simulator is a first-class TRT board implementation used for development and validation without physical hardware.
 
 Simulator responsibilities:

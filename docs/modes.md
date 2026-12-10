@@ -37,9 +37,11 @@ Related: `hwid-and-firmware-update.md` (terminology, status display, `trt board 
 | `0110` | `mode_0006_display_spi` | Display, SPI (TFT) | Placeholder |
 | `0111` | `mode_0007_led` | Addressable LED (rings, strips) | Placeholder |
 | `1000` | `mode_0008_analog_read` (STM32) | Reserved family in D-09; used today by the A0 analog-read board | Implemented on STM32 (reads A0, `trt board read <address> A0`) |
-| `1001`-`1011` | - | Reserved for future families | - |
+| `1001` | `mode_0009_neopixel` | Experimental: NeoPixel matrix controller | L476RG only |
+| `1010` | `mode_0010_digitalread` | Experimental: digital signal reader | L476RG only |
+| `1011` | `mode_0011_pwmgen` | Experimental: PWM generator | L476RG only |
 | `1100` | `mode_0012_blink` | Blink / test - experimental range, **never in production** | Implemented (toggles LD2) |
-| `1101` | - | Experimental / custom | - |
+| `1101` | `mode_0013_ledctl` | Experimental: LED control by host command (L476RG only) | See below |
 | `1110` | - | Factory test fixture | - |
 | `1111` | - | Fault or invalid (all lines high) | - |
 
@@ -72,6 +74,66 @@ main()  ->  launcher_init()   hwid_read(); TRT-Core setup (Base Mode); mode_init
 - Base Mode owns: the host transport (USART2 / `Serial`), the system clock and tick, the HWID pins,
   and (once implemented) the status LED. Modes must not reconfigure them.
 - Exactly one mode is compiled into an image (`ACTIVE_MODE`). `mode_0000_base` is Base Mode alone.
+
+## Experimental modes 0009-0011 and 0016 (NUCLEO-L476RG)
+
+The experimental range (12-13) had one free code, so these four modes were put on the
+reserved codes 8-11 by decision of the project owner (13 was then used by mode 0013). Code 8 (HWID `1000`) is the
+A0 analog-read daughter board (`mode_0008_analog_read`), so the signal generator moved to **0016**: an ID outside
+the 4-pin HWID range, never chosen by `trt board update`, built and flashed by name. **The IDs are provisional and may be renumbered**; the
+ID lives in `mode_selector.h`, the file name and `mode_name`. Build with `trt build stm32 <mode> --board nucleo-l476rg`;
+on the L073RZ they stop with a `#error` (peripherals differ). Arduino and ESP32 are unaffected (no mode there).
+Pins are constants at the top of each file ("PIN CONFIGURATION" section). Not used by any of them: PA2/PA3
+(USART2), PB3/PB4/PB5/PB10 (HWID), PB8/PB9 (I2C chain), PA5 (LD2), PA13/PA14 (SWD). Registers and DMA
+requests were taken from RM0351 / the CMSIS SVD; **not yet validated on hardware**.
+
+| Mode | Description | Pins | External connections | Behaviour |
+|---|---|---|---|---|
+| **0016** `siggen` (no HWID: build and flash by name; was 0008, which now belongs to `mode_0008_analog_read`) | Signal generator: 64-sample table, DMA to DAC1 paced by TIM6; encoder on TIM2 | DAC PA4 (A2); encoder A PA0, B PA1 (TIM2 CH1/CH2); encoder button PB0 | Scope on PA4; rotary encoder with common to GND (internal pull-ups) | Starts as 100 Hz sine, 3.3 V p-p. Rotate: frequency 10-2000 Hz in 10 Hz steps; press: sine -> square -> triangle |
+| **0009** `neopixel` (HWID 1001) | WS2812 matrix: TIM1 CH1 PWM at 800 kHz fed by DMA1 ch2, so rendering never blocks TRT | Data PA8 (D7) | 8x8 (`MATRIX_WIDTH`/`HEIGHT`) matrix: DIN via 330 ohm, 5 V supply, common GND, 3.3->5 V level shifter | Cycles every 4 s: solid colours (R, G, B, white), rainbow, chase, breathe. `BRIGHTNESS` (default 32/255), serpentine option |
+| **0010** `digitalread` (HWID 1010) | Button-triggered capture of GPIO inputs | Button PC13 (B1, active low); inputs PA0, PA1, PA6, PA7, PB0, PB1, PC0, PC1 (`INPUT_PINS`, 1-16 entries) | Signals to read, common GND (internal pull-down) | 20 ms debounce; on press one MODULE_EVENT: payload `0x0A` + 16-bit big-endian mask (bit n = input n high) |
+| **0011** `pwmgen` (HWID 1011) | Potentiometer -> ADC1 -> TIM3 PWM | PWM PA6 (D12, TIM3 CH1); pot PB0 (ADC1_IN15) | 10 kohm pot between 3V3 and GND, wiper on PB0 | 16 kHz PWM, duty 0-100 % follows the pot (10 ms sampling, filtered, ~0.6 % hysteresis). On a change of the integer percent one MODULE_EVENT: payload `0x0B` + percent (also once at start) |
+
+Reporting uses the existing event channel, not a new protocol: **MODULE_EVENT 0x9003** (spec-reserved, now
+sent by these modes), FLAGS `0x02`, BOARD_ID = the board, payload = mode ID + data. The heartbeat (0x9001)
+is unchanged. `trt listen` shows it as an unknown event with its payload. The CLI's `RESERVED_HWID` table
+still lists 8-11 as reserved; it is not used for blocking anything. `trt listen` shows MODULE_EVENT as an unknown event;
+MODE_VALUE (0x9005, e.g. A0) is shown decoded.
+
+## Experimental mode 0013: LED control by TRT command (NUCLEO-L476RG)
+
+Reference implementation of a **mode-specific command**: `TRT-CLI -> protocol -> TRT-Core dispatcher -> installed
+mode -> LED GPIO`. HWID `1101` (the one free experimental code). Source: `modes/mode_0013_ledctl.c`; build with
+`trt build stm32 mode_0013_ledctl --board nucleo-l476rg` (L073RZ: `#error`).
+
+- **Pin:** LED = PA5 (LD2, TIM2_CH1 AF1), constants at the top of the file. 0 % = off, 100 % = on, else 1 kHz PWM.
+- **Mechanism:** MODE_COMMAND `0x0030`, payload = mode ID `13`, op, optional argument. TRT-Core only forwards it
+  when the installed mode called `trt_runtime_set_mode_command()` from `mode_init()` (no other mode does:
+  they answer NACK unsupported command). Handler contract: `trt_runtime.h`.
+- **Commands** (CLI syntax `trt board <command> ADDRESS`):
+
+| CLI | op / argument | Reply |
+|---|---|---|
+| `led-on` | 1 | ACK |
+| `led-off` | 2 | ACK |
+| `led-pwm ADDRESS 50` | 3, percent 0-100 | ACK; NACK invalid argument above 100 |
+| `led-status` | 4 | DATA, 1 byte level 0-100 |
+| `reset` | 5 | ACK, then saved state cleared, LED off, MCU reboots ~30 ms later |
+
+  Unknown op or wrong length: NACK invalid argument (0x0003). HWID read from the hardware is not 13 (MISMATCH),
+  or the payload names another mode: NACK unsupported command (0x0002), nothing executed.
+- **Persistence:** the level is stored in RTC backup registers BKP0R/BKP1R (magic, level, complement) and restored
+  by `mode_init()`. They survive software resets and NRST, not power loss (no VBAT battery). Default (nothing
+  saved, power-up, reset, update): LED off. A reboot by itself never clears it; only the `reset` op, a MISMATCH or
+  a power loss does.
+- **Reset:** TRT-Core has **no real reset command** (`trt board reset` was simulator-only and is refused on real
+  boards). The only integration is this mode's op 5; the CLI sends it when the installed mode is
+  `mode_0013_ledctl`, any other board keeps the refusal. The global reset is unchanged.
+- **Update:** a reflash does not touch the backup registers, so the firmware clears the saved state at boot and
+  whenever the running HWID is not 13. `trt board update` only flashes on MISMATCH, hence it always finds the
+  state already cleared; the new image starts with the LED off. A MATCH needs no update and keeps its state.
+- **Bench setup:** the HWID pins must read `1101`: D6, D5 and D3 to 3V3, D4 open or GND (`trt board hwid-pins`).
+- **Status:** builds on the L476RG; **not yet validated on hardware**.
 
 ## Base Mode (0000)
 
@@ -169,7 +231,7 @@ same bit order and polarity (VCC = 1, open / GND = 0); (3) the `mode_<ID>_<name>
 | Status LED pin | LD2 (PA5) | D13 | Board-specific / none |
 
 The future TRT carrier (STM32G474) reads the HWID on PC0-PC3 of the board-to-board connector with
-10 kOhm pull-downs on the carrier (`HWDD.md` in `trt_docs`); the NUCLEO-L073RZ is the development
+10 kOhm pull-downs on the carrier (`TRT-Docs/08_Deliverables/HWDD.md` in `trt_docs`); the NUCLEO-L073RZ is the development
 carrier with the HWID on Arduino pins D3-D6.
 
 ### Per-mode feasibility

@@ -1,2 +1,5 @@
 .trt-build/
 tools/__pycache__/
+# Generated object files
+*.o
+*.obj

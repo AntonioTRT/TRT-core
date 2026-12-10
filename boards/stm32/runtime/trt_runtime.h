@@ -21,6 +21,25 @@ void trt_runtime_set_hwid(uint16_t hwid);
 // is reported without a reset). Optional; call before trt_runtime_setup().
 void trt_runtime_set_hwid_reader(uint16_t (*reader)(void));
 
+// A mode reports an event to the host (MODULE_EVENT 0x9003, payload = mode ID + up to 8 data bytes).
+// Same event channel as the heartbeat; the heartbeat itself is unchanged. Blocks ~1.5 ms (UART send).
+void trt_runtime_send_module_event(uint8_t mode_id, const uint8_t* data, uint8_t length);
+
+// Mode-specific command (MODE_COMMAND 0x0030). A mode that wants host commands calls this once from
+// mode_init(); modes that do not never answer 0x0030 (NACK unsupported command). Request payload = mode ID
+// (1 byte) + mode-defined bytes. The handler fills `reply` (up to 16 bytes, `*reply_length` bytes, 0 = none)
+// and returns TRT_MODE_CMD_OK (ACK, or DATA when a reply was given), TRT_MODE_CMD_INVALID (NACK invalid
+// argument) or TRT_MODE_CMD_UNAVAILABLE (NACK unsupported command).
+#define TRT_MODE_CMD_OK          0U
+#define TRT_MODE_CMD_INVALID     1U
+#define TRT_MODE_CMD_UNAVAILABLE 2U
+typedef uint8_t (*trt_mode_command_fn)(const uint8_t* payload, uint8_t length, uint8_t* reply,
+                                       uint8_t* reply_length);
+void trt_runtime_set_mode_command(trt_mode_command_fn handler);
+
+// HWID currently accepted by the running HWID monitor (what the HWID query reports); 0xFFFF if none was read.
+uint16_t trt_runtime_hwid(void);
+
 void trt_runtime_setup(void);
 void trt_runtime_poll(void);
 

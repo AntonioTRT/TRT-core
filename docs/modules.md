@@ -1,5 +1,8 @@
 # Module Framework
 
+> Status: **ACTIVE (framework) / PLANNED** - the module abstraction exists; the module families listed under "Planned Module Families" are not implemented.
+
+
 TRT-core defines a generic module abstraction for reusable board add-ons and peripheral packs.
 
 ## Module Contract

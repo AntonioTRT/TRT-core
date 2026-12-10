@@ -122,36 +122,36 @@ Protocol integration does not depend on USB CDC, UART, CAN FD, TCP/IP, or simula
 - interfaces/: hardware and peripheral interface contracts consumed by core
 - modules/: module abstraction and module registry/management architecture
 - transports/: transport abstraction and transport-family integration locations
-- boards/: board-family integration boundaries and porting contracts
+- ../boards/ (repository root): board-family integration boundaries and porting contracts
 - simulator/: first executable TRT-compatible simulator board runtime
-- docs/: official runtime architecture documentation
+- ../docs/: official runtime architecture documentation
 - configs/: compile-time and reference runtime configuration artifacts
-- examples/: integration examples and test harness entrypoints
+- ../TRT-simulator/, ../TRT-esp32/ (examples): integration examples and test harness entrypoints
 - tests/: protocol validation tests for simulator interoperability
 
 ## Documentation Index
 
-- docs/architecture.md
-- docs/execution-model.md
-- docs/state-machine.md
-- docs/services.md
-- docs/configuration.md
-- docs/event-system.md
-- docs/host-communication.md
-- docs/firmware-v0.1-roadmap.md
-- docs/porting-guide.md
-- docs/protocol.md
-- docs/protocol-integration.md
-- docs/protocol-v0.1-wire-format.md
-- docs/command-identifiers.md
-- docs/response-model.md
-- docs/error-model.md
-- docs/simulator.md
-- docs/protocol-readiness-checklist.md
-- docs/commands-v0.1.md
-- docs/capabilities.md
-- docs/modules.md
-- docs/boards.md
+- ../docs/architecture.md
+- ../docs/execution-model.md
+- ../docs/state-machine.md
+- ../docs/services.md
+- ../docs/configuration.md
+- ../docs/event-system.md
+- ../docs/host-communication.md
+- ../docs/archive/firmware-v0.1-roadmap.md (historical)
+- ../docs/porting-guide.md
+- ../docs/protocol.md
+- ../docs/protocol-integration.md
+- ../docs/protocol-v0.1-wire-format.md
+- ../docs/command-identifiers.md
+- ../docs/response-model.md
+- ../docs/error-model.md
+- ../docs/simulator.md
+- ../docs/archive/protocol-readiness-checklist.md (historical)
+- ../docs/commands-v0.1.md
+- ../docs/capabilities.md
+- ../docs/modules.md
+- ../docs/boards.md
 
 ## TRT Protocol V0.1 Baseline
 

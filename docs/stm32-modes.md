@@ -38,6 +38,11 @@ image and the mode never calls TRT-Core.
 | `mode_0005_display_i2c.c` | `MODE_0005_DISPLAY_I2C` = 5 | Placeholder (OLED) |
 | `mode_0006_display_spi.c` | `MODE_0006_DISPLAY_SPI` = 6 | Placeholder (TFT) |
 | `mode_0007_led.c` | `MODE_0007_LED` = 7 | Placeholder (addressable LED) |
+| `mode_0016_siggen.c` | `MODE_0016_SIGGEN` = 16 | Experimental, L476RG only: signal generator (DAC1 + encoder). ID outside the HWID range: never chosen by `trt board update`; `trt build stm32 mode_0016_siggen` |
+| `mode_0009_neopixel.c` | `MODE_0009_NEOPIXEL` = 9 | Experimental, L476RG only: WS2812 matrix (TIM1 + DMA) |
+| `mode_0010_digitalread.c` | `MODE_0010_DIGITALREAD` = 10 | Experimental, L476RG only: button-triggered input capture, MODULE_EVENT |
+| `mode_0011_pwmgen.c` | `MODE_0011_PWMGEN` = 11 | Experimental, L476RG only: potentiometer PWM, MODULE_EVENT |
+| `mode_0013_ledctl.c` | `MODE_0013_LEDCTL` = 13 | Experimental, L476RG only: LD2 controlled by host commands, state kept across resets (`modes.md`) |
 | `mode_0012_blink.c` | `MODE_0012_BLINK` = 12 | Blink / test (experimental HWID `1100`, never in production): toggles LD2 (PA5) every 500 ms |
 | `mode_0008_analog_read.c` | `MODE_0008_ANALOG_READ` = 8 | HWID `1000`: reads A0 (PA0) with the ADC (12-bit, 0..4095) into `analog_a0_value` and publishes it: `trt board read <address> A0`. NUCLEO-L073RZ (ADC_IN0) and NUCLEO-L476RG (ADC1_IN5). HWID 8 is still listed as a reserved family in D-09 / `modes.md` |
 

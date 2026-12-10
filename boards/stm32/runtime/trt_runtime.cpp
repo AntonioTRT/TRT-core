@@ -21,6 +21,36 @@ const char* g_active_mode = "";
 bool g_has_hwid = false;
 uint16_t g_hwid = 0;
 uint16_t (*g_hwid_reader)() = nullptr;
+trt_mode_command_fn g_mode_command = nullptr;
+
+// MODE_COMMAND 0x0030: hands the payload to the installed mode's handler.
+trt::core::dispatcher::CommandResult mode_command(const trt::core::protocol::Frame& frame,
+                                                  trt::core::board::BoardContext&) {
+    using trt::core::errors::ErrorCode;
+    trt::core::dispatcher::CommandResult result;
+    uint8_t reply[16] = {0};
+    uint8_t reply_length = 0;
+    if (g_mode_command == nullptr || frame.payload.empty() || frame.payload.size() > 8) {
+        result.error = g_mode_command == nullptr ? ErrorCode::kUnsupportedCommand : ErrorCode::kInvalidFrame;
+        return result;
+    }
+    switch (g_mode_command(frame.payload.data(), static_cast<uint8_t>(frame.payload.size()), reply, &reply_length)) {
+        case TRT_MODE_CMD_OK:
+            if (reply_length > 0 && reply_length <= sizeof(reply)) {
+                result.payload.assign(reply, reply + reply_length);  // DATA
+            } else {
+                result.response_id = static_cast<uint16_t>(trt::core::protocol::ResponseId::kAck);
+            }
+            break;
+        case TRT_MODE_CMD_INVALID:
+            result.error = ErrorCode::kInvalidFrame;
+            break;
+        default:
+            result.error = ErrorCode::kCapabilityUnavailable;
+            break;
+    }
+    return result;
+}
 
 // Analog inputs a mode published with trt_runtime_publish_analog() (index = input number, 0 = A0).
 constexpr uint8_t kMaxAnalogInputs = 8;
@@ -95,6 +125,16 @@ class Runtime {
         }
     }
 
+    void register_mode_command() {
+        registry_.register_handler(static_cast<uint16_t>(trt::core::protocol::CommandId::kModeCommand), mode_command);
+    }
+
+    uint16_t hwid() const { return context_.has_hwid() ? context_.hwid() : static_cast<uint16_t>(0xFFFF); }
+
+    void module_event(uint8_t mode_id, const uint8_t* data, uint8_t length) {
+        frame_runtime_.report_module_event(mode_id, data, length);
+    }
+
    private:
     // Chaining, Phase 1: until a host frame arrives the board (STANDALONE) listens as I2C target at the
     // link address for a master's discovery PING and CHAIN_ASSIGN_ID (then it is a SLAVE).
@@ -156,6 +196,17 @@ void trt_runtime_set_hwid(uint16_t hwid) {
 }
 
 void trt_runtime_set_hwid_reader(uint16_t (*reader)(void)) { g_hwid_reader = reader; }
+
+void trt_runtime_send_module_event(uint8_t mode_id, const uint8_t* data, uint8_t length) {
+    runtime().module_event(mode_id, data, length);
+}
+
+void trt_runtime_set_mode_command(trt_mode_command_fn handler) {
+    g_mode_command = handler;
+    runtime().register_mode_command();
+}
+
+uint16_t trt_runtime_hwid() { return runtime().hwid(); }
 
 void trt_runtime_setup() { runtime().setup(); }
 

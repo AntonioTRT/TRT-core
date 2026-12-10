@@ -1,5 +1,8 @@
 # Firmware V0.1 Roadmap
 
+> Status: **OBSOLETE (historical)** - the V0.1 bring-up plan; V0.1 is implemented. Current state: [../platform-status.md](../platform-status.md). Kept for traceability.
+
+
 ## Purpose
 
 This roadmap defines the first implementation path for TRT Protocol V0.1 firmware bring-up on real hardware and simulator targets.

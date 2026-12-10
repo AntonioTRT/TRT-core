@@ -47,6 +47,8 @@ Commands for a chained board need no identifier of their own: the host sends the
 | 0x0020 | CHAIN_ASSIGN_ID | Master -> Slave (I2C link) | Request: 2 bytes, big-endian chained TRT address x02..x09 (e.g. 202; `addressing.md`). The slave answers with it as BOARD_ID from then on. ACK when taken; NACK ERROR_INVALID_ARGUMENT for any other address or when the receiver has a host session |
 | 0x0021 | CHAIN_TOPOLOGY | Host -> Board | DATA, read-only: role (1 byte: 0 STANDALONE, 1 MASTER, 2 SLAVE), transport (1 byte: 0 UART, 1 I2C), TRT address (2), parent address (2, 0 = none), then per occupied downstream port: port (1), assigned TRT address (2), the board's previous address (2) |
 
+| 0x0030 | MODE_COMMAND | Host -> Board | Mode-specific command. Payload: mode ID (1 byte), op (1), arguments. ACK, DATA or NACK from the installed mode; NACK unsupported command when the mode registered no handler or its HWID does not match. Used by `mode_0013_ledctl` (`modes.md`). STM32 only. |
+
 BOARD_ID 0xFFFF (reserved for broadcast) addresses "whichever board is on this link": the master's discovery PING uses it before the slave has an address. It never appears at the CLI.
 
 ## Response and Event Identifiers
@@ -58,7 +60,7 @@ BOARD_ID 0xFFFF (reserved for broadcast) addresses "whichever board is on this l
 | 0x8003 | DATA | Board -> Host | Response |
 | 0x9001 | HEARTBEAT | Board -> Host | Event, sent with FLAGS `0x02`; not a reply to any request. See `event-system.md`. A chain master also sends one in its chained board's name (BOARD_ID 202) each time that board answers its presence check: the CLI shows it as BEAT (`chaining.md`). |
 | 0x9002 | TOPOLOGY_CHANGED | Board -> Host | Reserved by TRT_CHAINING_SPEC_v0.1; not sent yet. |
-| 0x9003 | MODULE_EVENT | Board -> Host | Reserved by TRT_CHAINING_SPEC_v0.1; not sent yet. |
+| 0x9003 | MODULE_EVENT | Board -> Host | Event (FLAGS `0x02`). A mode reports something: payload = mode ID (1 byte) + mode-defined data (up to 8 bytes). Sent by the experimental STM32 L476RG modes 0010 (input mask, 2 bytes) and 0011 (duty percent, 1 byte); see `modes.md`. |
 | 0x9005 | MODE_VALUE | Board -> Host | Event: a value the running mode publishes, sent raw (no scaling) about once per second, one event per value, only while the mode publishes one. Payload 4 bytes: kind (0x01 analog input), input number (0 = A0), value (2, big-endian; the same number ANALOG_READ returns). `core/services/mode_value_service.*`, STM32 and Arduino. Shown in the Mode column of `trt listen`. |
 | 0x9004 | CHAIN_LINK | Board -> Host | Event, chaining diagnostics: one TRT frame moved over the I2C link. Payload 8 bytes: side (0 master, 1 slave), direction (0 sent, 1 received), status (0 ok, 1 no ACK on I2C, 2 no reply in time, 3 damaged frame), port, BOARD_ID (2) and COMMAND (2) of that frame. STM32, `kChainLinkEvents`. Shown by `trt listen-verbose`. |
 

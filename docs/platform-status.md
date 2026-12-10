@@ -1,6 +1,6 @@
 # Platform status and cross-platform architecture
 
-> Version 1.0.0 milestone (2026-11-26): STM32 validated end to end (HWID, modes, `trt board update`, MATCH / MISMATCH). Arduino now has a source-level Base Mode/runtime path; Uno build and hardware validation remain. ESP32 is not yet on the mode architecture; see `release-1.0-readiness.md`.
+> Version 1.0.0 milestone (2026-11-26): STM32 validated end to end (HWID, modes, `trt board update`, MATCH / MISMATCH). Arduino Uno was validated on hardware at the 2026-09-08 milestone; its current runtime (Base Mode, HWID, and the I2C chaining slave side, see `chaining.md`) is implemented in source but has no recorded hardware re-validation (see the per-platform table and the compile note at the end of this document). ESP32 is not yet on the mode architecture; see `release-1.0-readiness.md`.
 
 State of the repository today. For the wire format see `protocol-v0.1-wire-format.md`, for commands `commands-v0.1.md`, for heartbeat `event-system.md`, for the mode architecture `modes.md`, for STM32 modes `stm32-modes.md`, for HWID and the update workflow `hwid-and-firmware-update.md`, for the Version 1.0.0 milestone and its reservations `release-1.0-readiness.md`.
 
@@ -71,7 +71,7 @@ Every image is TRT-Core + Base Mode + one mode; mode IDs equal the daughter-boar
 
 ## Host side (TRT-CLI)
 
-Read-only queries: `trt board <id|version|build-id|revision|name|type|runtime|mode|hwid|uptime|transport> <address>` - see `cli-reference.md` in TRT-CLI. `transport` is answered by the host; the rest ask the board and report "unsupported" (exit code 2) when the firmware predates the query.
+Read-only queries: `trt board <id|version|build-id|revision|name|type|runtime|mode|hwid|uptime|transport> <address>` - see `docs/cli-reference.md` in the TRT-CLI repository. `transport` is answered by the host; the rest ask the board and report "unsupported" (exit code 2) when the firmware predates the query.
 
 `trt boards`, `trt discover` and `trt board info <address>` show the same status per board: name, firmware + build, installed mode, HWID `read / expected` (e.g. `0010 / 0010`) and `MATCH` / `MISMATCH` / `NO HWID` / `NO MODE`, with the `trt board update <address>` hint on a mismatch; `board info` adds port, revision, protocol, serial and capabilities (`hwid-and-firmware-update.md`). `trt discover` / `trt boards` probe each serial port. The first probe sends PING and INFO (named `_probe_stm32` but protocol-generic); if it fails, a second probe uses BOARD_VERSION, FW_VERSION, CAPABILITIES and BUILD_ID. Boards that predate PING/INFO/STATUS in `SystemService` are found by the second probe, and report revision `-` and the build ID as serial; reflashed boards are found by the first. `trt listen` and `trt board listen <address>` print HEARTBEAT events; request/response commands skip event frames.
 

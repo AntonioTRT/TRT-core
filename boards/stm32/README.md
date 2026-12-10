@@ -1,5 +1,8 @@
 # STM32 Board Family Integration
 
+> Status: **ACTIVE** - STM32 runtime adapters in `runtime/`; build and flash: [../../docs/stm32-modes.md](../../docs/stm32-modes.md).
+
+
 This directory is the integration boundary for STM32 board variants that run TRT-core.
 
 Integration responsibilities:

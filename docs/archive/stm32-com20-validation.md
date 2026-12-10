@@ -1,5 +1,8 @@
 # STM32 NUCLEO-L073RZ runtime validation (COM20)
 
+> Status: **OBSOLETE (historical)** - snapshot of 2026-10-29 for the legacy PlatformIO project (address 2). Superseded by the validation record in [../hwid-and-firmware-update.md](../hwid-and-firmware-update.md) and [../platform-status.md](../platform-status.md). Kept for traceability.
+
+
 Date: 2026-10-29
 Scope: validate the existing implementation on the board connected to COM20. No source, package or environment changes were made.
 
@@ -54,7 +57,7 @@ Cannot be determined from the board. Evidence:
 - The identity data the board returns is identical in the source before and after that commit. Both versions have `kBoardId = 0x0002`, firmware `"0.1.0"`, build ID `0`, and the same capability registrations. FW_VERSION, BUILD_ID, ID and CAPABILITIES therefore cannot tell a pre-heartbeat image from a post-heartbeat one.
 - `BUILD_ID 000000` is the STM32 default. The STM32 runtime is built with build ID `0`, and no entry in `build_registry.csv` corresponds to an STM32 flash. The ID gives no revision information.
 - No build artifacts exist in `TRT-stm32/.pio/` (only `project.checksum`), so the flash time of the image on the board is unknown.
-- By `docs/event-system.md`, an image with heartbeat emits `0x9001` about once per second, starting at the first runtime poll after boot. A 20 s listen window would have shown it.
+- By `../event-system.md`, an image with heartbeat emits `0x9001` about once per second, starting at the first runtime poll after boot. A 20 s listen window would have shown it.
 
 Conclusion: the observed silence is consistent with a pre-heartbeat image (flashed before 2026-10-29 12:38, or from the 2026-10-28 commit). It is also consistent with a heartbeat or listen-path defect. The two cannot be separated without flashing the current source. No runtime issue is concluded.
 
