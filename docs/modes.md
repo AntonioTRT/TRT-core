@@ -36,7 +36,10 @@ Related: `hwid-and-firmware-update.md` (terminology, status display, `trt board 
 | `0101` | `mode_0005_display_i2c` | Display, I2C (OLED) | Placeholder |
 | `0110` | `mode_0006_display_spi` | Display, SPI (TFT) | Placeholder |
 | `0111` | `mode_0007_led` | Addressable LED (rings, strips) | Placeholder |
-| `1000`-`1011` | - | Reserved for future families | - |
+| `1000` | `mode_0008_siggen` | Experimental: signal generator | L476RG only, see below |
+| `1001` | `mode_0009_neopixel` | Experimental: NeoPixel matrix controller | L476RG only |
+| `1010` | `mode_0010_digitalread` | Experimental: digital signal reader | L476RG only |
+| `1011` | `mode_0011_pwmgen` | Experimental: PWM generator | L476RG only |
 | `1100` | `mode_0012_blink` | Blink / test - experimental range, **never in production** | Implemented (toggles LD2) |
 | `1101` | - | Experimental / custom | - |
 | `1110` | - | Factory test fixture | - |
@@ -71,6 +74,28 @@ main()  ->  launcher_init()   hwid_read(); TRT-Core setup (Base Mode); mode_init
 - Base Mode owns: the host transport (USART2 / `Serial`), the system clock and tick, the HWID pins,
   and (once implemented) the status LED. Modes must not reconfigure them.
 - Exactly one mode is compiled into an image (`ACTIVE_MODE`). `mode_0000_base` is Base Mode alone.
+
+## Experimental modes 0008-0011 (NUCLEO-L476RG)
+
+Only HWID 13 is free in the experimental range (12-13) and 12 is blink, so these four modes were put on the
+reserved codes 8-11 by decision of the project owner. **The IDs are provisional and may be renumbered**; the
+ID lives in `mode_selector.h`, the file name and `mode_name`. Build with `trt build stm32 <mode> --board nucleo-l476rg`;
+on the L073RZ they stop with a `#error` (peripherals differ). Arduino and ESP32 are unaffected (no mode there).
+Pins are constants at the top of each file ("PIN CONFIGURATION" section). Not used by any of them: PA2/PA3
+(USART2), PB3/PB4/PB5/PB10 (HWID), PB8/PB9 (I2C chain), PA5 (LD2), PA13/PA14 (SWD). Registers and DMA
+requests were taken from RM0351 / the CMSIS SVD; **not yet validated on hardware**.
+
+| Mode | Description | Pins | External connections | Behaviour |
+|---|---|---|---|---|
+| **0008** `siggen` (HWID 1000) | Signal generator: 64-sample table, DMA to DAC1 paced by TIM6; encoder on TIM2 | DAC PA4 (A2); encoder A PA0, B PA1 (TIM2 CH1/CH2); encoder button PB0 | Scope on PA4; rotary encoder with common to GND (internal pull-ups) | Starts as 100 Hz sine, 3.3 V p-p. Rotate: frequency 10-2000 Hz in 10 Hz steps; press: sine -> square -> triangle |
+| **0009** `neopixel` (HWID 1001) | WS2812 matrix: TIM1 CH1 PWM at 800 kHz fed by DMA1 ch2, so rendering never blocks TRT | Data PA8 (D7) | 8x8 (`MATRIX_WIDTH`/`HEIGHT`) matrix: DIN via 330 ohm, 5 V supply, common GND, 3.3->5 V level shifter | Cycles every 4 s: solid colours (R, G, B, white), rainbow, chase, breathe. `BRIGHTNESS` (default 32/255), serpentine option |
+| **0010** `digitalread` (HWID 1010) | Button-triggered capture of GPIO inputs | Button PC13 (B1, active low); inputs PA0, PA1, PA6, PA7, PB0, PB1, PC0, PC1 (`INPUT_PINS`, 1-16 entries) | Signals to read, common GND (internal pull-down) | 20 ms debounce; on press one MODULE_EVENT: payload `0x0A` + 16-bit big-endian mask (bit n = input n high) |
+| **0011** `pwmgen` (HWID 1011) | Potentiometer -> ADC1 -> TIM3 PWM | PWM PA6 (D12, TIM3 CH1); pot PB0 (ADC1_IN15) | 10 kohm pot between 3V3 and GND, wiper on PB0 | 16 kHz PWM, duty 0-100 % follows the pot (10 ms sampling, filtered, ~0.6 % hysteresis). On a change of the integer percent one MODULE_EVENT: payload `0x0B` + percent (also once at start) |
+
+Reporting uses the existing event channel, not a new protocol: **MODULE_EVENT 0x9003** (spec-reserved, now
+sent by these modes), FLAGS `0x02`, BOARD_ID = the board, payload = mode ID + data. The heartbeat (0x9001)
+is unchanged. `trt listen` shows it as an unknown event with its payload. The CLI's `RESERVED_HWID` table
+still lists 8-11 as reserved; it is not used for blocking anything.
 
 ## Base Mode (0000)
 

@@ -57,7 +57,7 @@ BOARD_ID 0xFFFF (reserved for broadcast) addresses "whichever board is on this l
 | 0x8003 | DATA | Board -> Host | Response |
 | 0x9001 | HEARTBEAT | Board -> Host | Event, sent with FLAGS `0x02`; not a reply to any request. See `event-system.md`. A chain master also sends one in its chained board's name (BOARD_ID 202) each time that board answers its presence check: the CLI shows it as BEAT (`chaining.md`). |
 | 0x9002 | TOPOLOGY_CHANGED | Board -> Host | Reserved by TRT_CHAINING_SPEC_v0.1; not sent yet. |
-| 0x9003 | MODULE_EVENT | Board -> Host | Reserved by TRT_CHAINING_SPEC_v0.1; not sent yet. |
+| 0x9003 | MODULE_EVENT | Board -> Host | Event (FLAGS `0x02`). A mode reports something: payload = mode ID (1 byte) + mode-defined data (up to 8 bytes). Sent by the experimental STM32 L476RG modes 0010 (input mask, 2 bytes) and 0011 (duty percent, 1 byte); see `modes.md`. |
 | 0x9004 | CHAIN_LINK | Board -> Host | Event, chaining diagnostics: one TRT frame moved over the I2C link. Payload 8 bytes: side (0 master, 1 slave), direction (0 sent, 1 received), status (0 ok, 1 no ACK on I2C, 2 no reply in time, 3 damaged frame), port, BOARD_ID (2) and COMMAND (2) of that frame. STM32, `kChainLinkEvents`. Shown by `trt listen-verbose`. |
 
 HEARTBEAT is a runtime presence indicator. It does not replace discovery (FW_VERSION, BOARD_VERSION, CAPABILITIES, BUILD_ID).

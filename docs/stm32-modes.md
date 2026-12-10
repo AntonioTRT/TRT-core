@@ -38,6 +38,10 @@ image and the mode never calls TRT-Core.
 | `mode_0005_display_i2c.c` | `MODE_0005_DISPLAY_I2C` = 5 | Placeholder (OLED) |
 | `mode_0006_display_spi.c` | `MODE_0006_DISPLAY_SPI` = 6 | Placeholder (TFT) |
 | `mode_0007_led.c` | `MODE_0007_LED` = 7 | Placeholder (addressable LED) |
+| `mode_0008_siggen.c` | `MODE_0008_SIGGEN` = 8 | Experimental, L476RG only: signal generator (DAC1 + encoder) |
+| `mode_0009_neopixel.c` | `MODE_0009_NEOPIXEL` = 9 | Experimental, L476RG only: WS2812 matrix (TIM1 + DMA) |
+| `mode_0010_digitalread.c` | `MODE_0010_DIGITALREAD` = 10 | Experimental, L476RG only: button-triggered input capture, MODULE_EVENT |
+| `mode_0011_pwmgen.c` | `MODE_0011_PWMGEN` = 11 | Experimental, L476RG only: potentiometer PWM, MODULE_EVENT |
 | `mode_0012_blink.c` | `MODE_0012_BLINK` = 12 | Blink / test (experimental HWID `1100`, never in production): toggles LD2 (PA5) every 500 ms |
 
 History: `program_idle/blink/pulse_train` -> `app_0000_idle`, `app_0001_blink`,
