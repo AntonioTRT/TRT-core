@@ -9,6 +9,17 @@ mode architecture, mismatch detection and the host-driven firmware update, valid
 STM32 NUCLEO-L073RZ. Reservations (Base Mode fallback, Arduino/ESP32 mode architecture, CRC16,
 per-build versioning, ...) are listed in [docs/release-1.0-readiness.md](docs/release-1.0-readiness.md).
 
+## Platform status
+
+| Platform | State |
+|---|---|
+| STM32 (NUCLEO-L073RZ, L476RG) | Implemented and validated: HWID, modes, MISMATCH detection, firmware update, I2C chaining |
+| Arduino (Uno) | Implemented and validated: runtime, heartbeat, Base Mode and HWID, I2C chaining slave; no mode-update via CLI |
+| ESP32 | Runtime exists; mode/HWID integration planned, not validated |
+| Board ID, CRC16, Base Mode fallback on MISMATCH | Planned |
+
+Details: [docs/platform-status.md](docs/platform-status.md).
+
 ## Concepts
 
 | Term | Meaning |
